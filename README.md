@@ -24,38 +24,21 @@ As an example of the file sizes, this is a 1440 × 960 test image with annotatio
 
 ## Install
 
-You need macOS 15 or later on Apple Silicon. TShot is built from source, which takes a few steps:
+You need macOS 15 or later on a Mac with Apple Silicon.
 
-1. Install the Xcode Command Line Tools:
+1. Download [**TShot.zip**](https://github.com/rilwis/tshot/releases/latest/download/TShot.zip) and unzip it.
+2. Move **TShot** to your **Applications** folder and open it.
+3. TShot is not notarized by Apple, so macOS blocks it the first time. Click **Done**, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to TShot. You only do this once.
+4. Turn on TShot in **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit TShot from the menu bar and open it again.
 
-   ```bash
-   xcode-select --install
-   ```
+TShot is now in your menu bar, ready to capture.
 
-2. Install the WebP library with [Homebrew](https://brew.sh). It is only needed to build; the app has it built in.
-
-   ```bash
-   brew install webp
-   ```
-
-3. Get the code, then build and install the app to `/Applications`:
-
-   ```bash
-   git clone https://github.com/rilwis/tshot.git
-   cd tshot
-   ./build.sh install
-   ```
-
-4. Allow TShot in **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit TShot from the menu bar and open it again.
-
-The build script signs the app with a certificate it creates in `.signing/`, so macOS remembers the permission when you rebuild. Keep that folder private.
-
-To update, run `git pull` and `./build.sh install` again.
+To update, quit TShot, download the new version and replace the app in **Applications**.
 
 ## Use
 
 1. Press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>4</kbd> and drag over an area. The image is copied when you release the mouse.
-2. Drag the edges or corners if you want to adjust the area.
+2. Drag the edges or corners to resize the area. To move it, drag inside it with the Select tool.
 3. Add your annotations.
 4. Press <kbd>⌘</kbd><kbd>C</kbd> to copy the result, <kbd>⌘</kbd><kbd>S</kbd> to save it, or <kbd>Esc</kbd> to close without saving.
 
@@ -65,7 +48,7 @@ If you switch to another app while annotating, TShot copies the annotated image 
 
 | Key | Action |
 |---|---|
-| <kbd>V</kbd> | Select, move and resize annotations |
+| <kbd>V</kbd> | Select, move and resize annotations, or move the captured area |
 | <kbd>A</kbd> | Arrow |
 | <kbd>T</kbd> | Text (<kbd>Enter</kbd> to finish, <kbd>⇧</kbd><kbd>Enter</kbd> for a new line) |
 | <kbd>R</kbd> | Rectangle |
@@ -84,11 +67,3 @@ Files are saved to `~/Pictures` with names like `2026-12-23 at 20.45.10.webp`. Y
 
 - Pixelation can sometimes be reversed. Don't rely on it for passwords or card numbers; leave them out of the capture.
 - If TShot ever crashes, <kbd>⌘</kbd><kbd>⇧</kbd><kbd>4</kbd> stays off until you open it again. Quitting normally gives the shortcut back to macOS.
-
-## Development
-
-```bash
-./build.sh          # build to build/TShot.app
-./build.sh install  # build, install to /Applications and open
-./build.sh test     # run the UI tests; no screen recording permission needed
-```

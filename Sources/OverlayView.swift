@@ -4,6 +4,7 @@ final class OverlayView: NSView, NSTextViewDelegate {
     private enum Drag {
         case region(CGPoint)
         case regionEdge(dx: Int, dy: Int, CGRect)
+        case regionMove(CGPoint, CGRect)
         case create
         case move(CGPoint, Annotation)
         case handle(Int)
@@ -118,7 +119,7 @@ final class OverlayView: NSView, NSTextViewDelegate {
     private func placeToolbar() {
         var hidden = false
         switch drag {
-        case .region, .regionEdge: hidden = true
+        case .region, .regionEdge, .regionMove: hidden = true
         default: break
         }
         guard let region, !hidden else { toolbar.isHidden = true; return }
@@ -222,7 +223,7 @@ final class OverlayView: NSView, NSTextViewDelegate {
         } else if region != nil, target(at: p) != nil {
             cursor = .openHand
         } else {
-            cursor = region != nil && tool == .select ? .arrow : region != nil && tool == .text ? .iBeam : .crosshair
+            cursor = region != nil && tool == .select ? .openHand : region != nil && tool == .text ? .iBeam : .crosshair
         }
         cursor.set()
     }
@@ -253,8 +254,9 @@ final class OverlayView: NSView, NSTextViewDelegate {
                 return
             }
             drag = .move(p, annotations[i])
-        } else if tool == .select {
+        } else if tool == .select, let region {
             selected = nil
+            drag = .regionMove(p, region)
         } else {
             annotations.append(Annotation(tool: tool, a: p, b: p, size: size))
             selected = annotations.count - 1
@@ -280,6 +282,11 @@ final class OverlayView: NSView, NSTextViewDelegate {
             if dx < 0 { a.x = min(p.x.rounded(), b.x - 10) } else if dx > 0 { b.x = max(p.x.rounded(), a.x + 10) }
             if dy < 0 { a.y = min(p.y.rounded(), b.y - 10) } else if dy > 0 { b.y = max(p.y.rounded(), a.y + 10) }
             region = CGRect(a, b)
+        case .regionMove(let start, let r):
+            NSCursor.closedHand.set()
+            region = CGRect(x: min(max((r.minX + p.x - start.x).rounded(), 0), bounds.maxX - r.width),
+                            y: min(max((r.minY + p.y - start.y).rounded(), 0), bounds.maxY - r.height),
+                            width: r.width, height: r.height)
         case .create: annotations[selected!].b = p
         case .handle(let i): annotations[selected!].moveHandle(i, to: p)
         case .move(let start, let original):
@@ -300,6 +307,7 @@ final class OverlayView: NSView, NSTextViewDelegate {
             if let r = region, r.width < 5 || r.height < 5 { region = nil }
             copyToClipboard()
         case .regionEdge: copyToClipboard()
+        case .regionMove(_, let old): if region != old { copyToClipboard() }
         case .create, .handle:
             if let i = selected, annotations[i].isTooSmall {
                 annotations.remove(at: i)

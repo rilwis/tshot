@@ -90,6 +90,13 @@ if let r = view.render(), let crop = shot.cropping(to: CGRect(x: 300, y: 80, wid
     check(same, "ảnh xuất khớp từng pixel với ảnh gốc")
 }
 
+key("v"); drag(400, 300, 380, 330)
+check(view.region == CGRect(x: 130, y: 70, width: 720, height: 480), "kéo cả vùng bằng công cụ chọn")
+drag(400, 300, 0, 0)
+check(view.region == CGRect(x: 0, y: 0, width: 720, height: 480), "vùng không ra khỏi màn hình")
+drag(100, 100, 250, 140)
+check(view.region == CGRect(x: 150, y: 40, width: 720, height: 480), "kéo vùng về chỗ cũ")
+
 key("a"); drag(330, 420, 560, 250)
 key("r"); drag(560, 180, 830, 245)
 key("b"); drag(560, 330, 840, 400)

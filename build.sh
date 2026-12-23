@@ -40,6 +40,7 @@ compile "$APP/Contents/MacOS/TShot" Sources/main.swift
 strip -x "$APP/Contents/MacOS/TShot"
 cp Info.plist "$APP/Contents/"
 cp AppIcon.icns "$APP/Contents/Resources/"
+cp "$WEBP/COPYING" "$APP/Contents/Resources/libwebp-LICENSE.txt" # giấy phép BSD yêu cầu kèm theo bản phân phối
 
 # Chứng chỉ tự ký cố định để macOS không hỏi lại quyền sau mỗi lần build.
 KC="$PWD/.signing/tshot.keychain-db"
