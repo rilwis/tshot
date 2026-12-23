@@ -1,8 +1,8 @@
-<h1><img src="docs/icon.png" width="40" align="top" alt=""> TShot</h1>
+<h1><img src="docs/icon.webp" width="40" align="top" alt=""> TShot</h1>
 
 A tiny screenshot tool for macOS. Press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>4</kbd>, drag over an area, mark it up right there on the screen, and paste it anywhere.
 
-![TShot annotating a selected area with numbers, an arrow, text, a rectangle and pixelation](docs/screenshot.png)
+![TShot annotating a selected area with numbers, an arrow, text, a rectangle and pixelation](docs/screenshot.webp)
 
 ## Why TShot
 

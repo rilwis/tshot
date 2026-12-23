@@ -144,7 +144,7 @@ for item in Export.candidates(final, scale: 2) {
     let decoded = source.flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) }
     check(decoded?.width == final.width && decoded?.height == final.height, "đọc lại được \(item.ext)")
 }
-// Ảnh minh họa cho README: cp build/test/screenshot.png docs/
+// Ảnh minh họa cho README: cwebp -lossless -z 9 build/test/screenshot.png -o docs/screenshot.webp
 func demo() -> CGImage {
     let ctx = CGContext(data: nil, width: Int(W * 2), height: Int(H * 2), bitsPerComponent: 8, bytesPerRow: 0,
                         space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
