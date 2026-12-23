@@ -67,3 +67,7 @@ Files are saved to `~/Pictures` with names like `2026-12-23 at 20.45.10.webp`. Y
 
 - Pixelation can sometimes be reversed. Don't rely on it for passwords or card numbers; leave them out of the capture.
 - If TShot ever crashes, <kbd>⌘</kbd><kbd>⇧</kbd><kbd>4</kbd> stays off until you open it again. Quitting normally gives the shortcut back to macOS.
+
+## License
+
+TShot is free software under the [GNU General Public License v3.0](LICENSE). It includes [libwebp](https://chromium.googlesource.com/webm/libwebp), which has a BSD license.
