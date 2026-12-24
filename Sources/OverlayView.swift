@@ -199,6 +199,7 @@ final class OverlayView: NSView, NSTextViewDelegate {
     }
 
     private func updateCursor(_ p: CGPoint) {
+        toolbar.hover(p)
         let cursor: NSCursor
         if !toolbar.isHidden, toolbar.frame.contains(p) {
             cursor = .arrow

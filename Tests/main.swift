@@ -203,6 +203,20 @@ key("b"); drag(434, 460, 602, 520)
 key("n"); click(432, 92); click(688, 92); click(944, 92)
 key("v")
 screen("screenshot")
+
+let bar = view.subviews.compactMap { $0 as? Toolbar }.first!
+var tip: NSView { view.subviews.last! }
+func hover(_ button: NSView) -> String? {
+    view.mouseMoved(with: mouse(.mouseMoved, bar.frame.minX + button.frame.midX, bar.frame.minY + button.frame.midY))
+    return tip.isHidden ? nil : (tip.subviews.first as? NSTextField)?.stringValue
+}
+let buttons = bar.subviews.compactMap { $0 as? IconButton }
+check(buttons.allSatisfy { hover($0) == $0.tip }, "hover hiện tên và phím tắt của mọi nút")
+check(buttons.allSatisfy { _ = hover($0); return view.bounds.contains(tip.frame) && !tip.frame.intersects(bar.frame) }, "nhãn nằm trong màn hình")
+_ = hover(buttons[1])
+screen("4-hover")
+view.mouseMoved(with: mouse(.mouseMoved, 500, 300))
+check(tip.isHidden, "rời nút thì ẩn nhãn")
 Export.flush()
 
 print(failures == 0 ? "TẤT CẢ ĐẠT" : "\(failures) LỖI")

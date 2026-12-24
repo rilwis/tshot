@@ -4,7 +4,6 @@ import struct, zlib
 
 RED = (255, 59, 48)
 N = 8     # số mức khử răng cưa cho mỗi viền
-SS = 6    # lấy mẫu con mỗi chiều
 # Ký hiệu crop trong hệ tọa độ 0..1: hai chữ L lồng nhau
 W = 0.062
 BARS = [(.345, .245, .345, .655), (.345, .655, .755, .655), (.245, .345, .655, .345), (.655, .345, .655, .755)]
@@ -23,6 +22,7 @@ def in_glyph(x, y):
 
 
 def png(size):
+    SS = 6 if size <= 256 else 3    # lấy mẫu con mỗi chiều
     # 0..N-1: đỏ với độ đục tăng dần; N..2N-1: đỏ chuyển dần sang trắng
     rows = b""
     for j in range(size):
@@ -41,7 +41,7 @@ def png(size):
 
 
 body = b""
-for kind, size in [(b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic08", 256)]:
+for kind, size in [(b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic08", 256), (b"ic09", 512), (b"ic10", 1024)]:
     data = png(size)
     body += kind + struct.pack(">I", len(data) + 8) + data
 open("AppIcon.icns", "wb").write(b"icns" + struct.pack(">I", len(body) + 8) + body)

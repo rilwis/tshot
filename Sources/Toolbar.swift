@@ -7,8 +7,11 @@ final class Toolbar: NSView {
     private var sizes: [IconButton] = []
     private var undo: IconButton!
     private var redo: IconButton!
+    private let tip = NSView()
+    private let tipLabel = NSTextField(labelWithString: "")
 
     override var isFlipped: Bool { true }
+    override var isHidden: Bool { didSet { if isHidden { tip.isHidden = true } } }
 
     init(onTool: @escaping (Tool) -> Void, onSize: @escaping (Int) -> Void, onCommand: @escaping (Command) -> Void) {
         super.init(frame: .zero)
@@ -49,6 +52,14 @@ final class Toolbar: NSView {
             }
         }
         frame.size = CGSize(width: x + 3, height: 40)
+
+        tip.wantsLayer = true
+        tip.layer?.backgroundColor = layer?.backgroundColor
+        tip.layer?.cornerRadius = 6
+        tip.isHidden = true
+        tipLabel.font = .systemFont(ofSize: 12, weight: .medium)
+        tipLabel.textColor = .white
+        tip.addSubview(tipLabel)
     }
 
     required init?(coder: NSCoder) { fatalError() }
@@ -60,14 +71,32 @@ final class Toolbar: NSView {
         redo.isEnabled = canRedo
     }
 
+    /// Tự vẽ nhãn vì macOS không hiện tooltip khi app không active. `p` theo tọa độ của superview.
+    func hover(_ p: CGPoint) {
+        let button = subviews.lazy.compactMap { $0 as? IconButton }.first { self.convert($0.frame, to: self.superview).contains(p) }
+        guard !isHidden, let superview, let button else { tip.isHidden = true; return }
+        if tip.superview == nil { superview.addSubview(tip) } // nằm ngoài khung toolbar nên không thể là con của toolbar
+        tipLabel.stringValue = button.tip
+        tipLabel.sizeToFit()
+        tipLabel.setFrameOrigin(CGPoint(x: 8, y: 4))
+        let size = CGSize(width: tipLabel.frame.width + 16, height: tipLabel.frame.height + 8)
+        let x = min(frame.minX + button.frame.midX - size.width / 2, superview.bounds.width - size.width - 4)
+        let below = frame.maxY + 6
+        tip.frame = CGRect(x: max(4, x).rounded(), y: below + size.height <= superview.bounds.height ? below : frame.minY - 6 - size.height,
+                           width: size.width, height: size.height)
+        tip.isHidden = false
+    }
+
     override func mouseDown(with event: NSEvent) {} // không để click lọt xuống vùng vẽ
 }
 
 final class IconButton: NSButton {
+    let tip: String
     private let run: () -> Void
     var isOn = false { didSet { layer?.backgroundColor = isOn ? NSColor.controlAccentColor.cgColor : nil } }
 
     init(symbol: String? = nil, dot: CGFloat = 0, tip: String, run: @escaping () -> Void) {
+        self.tip = tip
         self.run = run
         super.init(frame: .zero)
         if let symbol {
@@ -84,7 +113,6 @@ final class IconButton: NSButton {
         isBordered = false
         imagePosition = .imageOnly
         contentTintColor = .white
-        toolTip = tip
         setAccessibilityLabel(tip)
         refusesFirstResponder = true
         wantsLayer = true
