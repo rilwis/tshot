@@ -59,6 +59,7 @@ final class Toolbar: NSView {
         tip.isHidden = true
         tipLabel.font = .systemFont(ofSize: 12, weight: .medium)
         tipLabel.textColor = .white
+        tipLabel.setFrameOrigin(CGPoint(x: 8, y: 4))
         tip.addSubview(tipLabel)
     }
 
@@ -71,14 +72,12 @@ final class Toolbar: NSView {
         redo.isEnabled = canRedo
     }
 
-    /// Tự vẽ nhãn vì macOS không hiện tooltip khi app không active. `p` theo tọa độ của superview.
+    /// Tự vẽ nhãn: tooltip của macOS mặc định không hiện khi app không active, và luôn hiện trễ. `p` theo tọa độ của superview.
     func hover(_ p: CGPoint) {
-        let button = subviews.lazy.compactMap { $0 as? IconButton }.first { self.convert($0.frame, to: self.superview).contains(p) }
-        guard !isHidden, let superview, let button else { tip.isHidden = true; return }
+        guard let superview, let button = hitTest(p) as? IconButton else { tip.isHidden = true; return }
         if tip.superview == nil { superview.addSubview(tip) } // nằm ngoài khung toolbar nên không thể là con của toolbar
         tipLabel.stringValue = button.tip
         tipLabel.sizeToFit()
-        tipLabel.setFrameOrigin(CGPoint(x: 8, y: 4))
         let size = CGSize(width: tipLabel.frame.width + 16, height: tipLabel.frame.height + 8)
         let x = min(frame.minX + button.frame.midX - size.width / 2, superview.bounds.width - size.width - 4)
         let below = frame.maxY + 6

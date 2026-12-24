@@ -5,6 +5,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var status: NSStatusItem!
     private let folderItem = NSMenuItem(title: "", action: #selector(chooseFolder), keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
+    private let updateItem = NSMenuItem(title: "", action: #selector(updateFromMenu), keyEquivalent: "")
+    private let updater = Updater()
+    private var isUpdating = false
     private var session: Session?
     private var isCapturing = false
     private var signals: [DispatchSourceSignal] = []
@@ -35,8 +38,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(folderItem)
         menu.addItem(loginItem)
         menu.addItem(.separator())
+        menu.addItem(updateItem)
         menu.addItem(withTitle: "Quit TShot", action: #selector(NSApplication.terminate), keyEquivalent: "q")
-        for item in [capture, folderItem, loginItem] { item.target = self }
+        for item in [capture, folderItem, loginItem, updateItem] { item.target = self }
 
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         status.button?.image = NSImage(systemSymbolName: "crop", accessibilityDescription: "TShot")
@@ -46,6 +50,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             alert("Couldn’t register ⌘⇧4", "Another app may be using this shortcut. You can still capture from the menu bar.")
         }
         if !CGPreflightScreenCaptureAccess() { CGRequestScreenCaptureAccess() }
+        updater.start { [weak self] in self?.update { _ in } }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -56,6 +61,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func menuNeedsUpdate(_ menu: NSMenu) {
         folderItem.title = "Save to: \((folder.path as NSString).abbreviatingWithTildeInPath)…"
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        updateItem.isHidden = updater.available == nil
+        updateItem.title = isUpdating ? "Updating…" : "Update to \(updater.available?.tag_name ?? "")"
+    }
+
+    /// Bấm trong menu chỉ cần khi lần tự cài không thành, nên lúc đó mới báo lỗi.
+    @objc private func updateFromMenu() {
+        update { [weak self] error in
+            let ok = self?.alert("Couldn’t update TShot", "\(error.localizedDescription)\n\nYou can download the new version and replace the app yourself.",
+                                 button: "Open Download Page", cancel: true)
+            if ok == true { NSWorkspace.shared.open(Updater.page) }
+        }
+    }
+
+    private func update(onError: @escaping (Error) -> Void) {
+        guard !isUpdating else { return }
+        isUpdating = true
+        Task { @MainActor in
+            do {
+                try await updater.install(isIdle: { session == nil && !isCapturing && NSApp.modalWindow == nil })
+            } catch {
+                isUpdating = false
+                onError(error)
+            }
+        }
     }
 
     @objc private func capture() {

@@ -1,6 +1,6 @@
 """Vẽ AppIcon.icns: python3 Tests/icon.py
 Icon phẳng 2 màu, PNG 4 bit bảng màu nên cả file chỉ vài KB."""
-import struct, zlib
+import math, struct, zlib
 
 RED = (255, 59, 48)
 N = 8     # số mức khử răng cưa cho mỗi viền
@@ -9,29 +9,28 @@ W = 0.062
 BARS = [(.345, .245, .345, .655), (.345, .655, .755, .655), (.245, .345, .655, .345), (.655, .345, .655, .755)]
 
 
-def in_tile(x, y, lo=.098, hi=.902, r=.18):
-    if not (lo <= x <= hi and lo <= y <= hi):
-        return False
-    dx, dy = max(lo + r - x, x - hi + r, 0), max(lo + r - y, y - hi + r, 0)
-    return dx * dx + dy * dy <= r * r
+def cover(d, size):    # khoảng cách tới viền (âm = bên trong) -> độ phủ 0..1 của pixel
+    return min(max(.5 - d * size, 0), 1)
 
 
-def in_glyph(x, y):
-    h = W / 2
-    return any(x0 - h <= x <= x1 + h and y0 - h <= y <= y1 + h for x0, y0, x1, y1 in BARS)
+def tile(x, y, half=.402, r=.18):
+    dx, dy = abs(x - .5) - half + r, abs(y - .5) - half + r
+    return math.hypot(max(dx, 0), max(dy, 0)) + min(max(dx, dy), 0) - r
+
+
+def glyph(x, y):
+    return min(max(x0 - x, x - x1, y0 - y, y - y1) for x0, y0, x1, y1 in BARS) - W / 2
 
 
 def png(size):
-    SS = 6 if size <= 256 else 3    # lấy mẫu con mỗi chiều
     # 0..N-1: đỏ với độ đục tăng dần; N..2N-1: đỏ chuyển dần sang trắng
     rows = b""
     for j in range(size):
         line = []
         for i in range(size):
-            pts = [((i + (a + .5) / SS) / size, (j + (b + .5) / SS) / size) for a in range(SS) for b in range(SS)]
-            glyph = sum(in_glyph(*p) for p in pts) / len(pts)
-            tile = sum(in_tile(*p) for p in pts) / len(pts)
-            line.append(N + round(glyph * (N - 1)) if glyph else round(tile * (N - 1)))
+            x, y = (i + .5) / size, (j + .5) / size
+            g = cover(glyph(x, y), size)
+            line.append(N + round(g * (N - 1)) if g else round(cover(tile(x, y), size) * (N - 1)))
         rows += b"\0" + bytes(line[k] << 4 | line[k + 1] for k in range(0, size, 2))
     palette = bytes(RED) * N + b"".join(bytes(round(c + (255 - c) * k / (N - 1)) for c in RED) for k in range(N))
     alpha = bytes(round(255 * k / (N - 1)) for k in range(N))

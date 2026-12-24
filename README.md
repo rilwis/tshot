@@ -6,7 +6,7 @@ A tiny screenshot tool for macOS. Press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>4</kbd>
 
 ## Why TShot
 
-- **Really light.** The whole app is about 420 KB. It sits in the menu bar at 0% CPU and uses around 10 MB of memory while idle. It is written in Swift and AppKit, with no Electron and no background services.
+- **Really light.** The whole app is about 450 KB. It sits in the menu bar at 0% CPU and uses around 10 MB of memory while idle. It is written in Swift and AppKit, with no Electron and no background services.
 - **The shortcut you already know.** TShot takes over <kbd>⌘</kbd><kbd>⇧</kbd><kbd>4</kbd> while it is running and gives it back to macOS when you quit. <kbd>⌘</kbd><kbd>⇧</kbd><kbd>3</kbd> and <kbd>⌘</kbd><kbd>⇧</kbd><kbd>5</kbd> keep working as usual.
 - **Annotate in place.** The screen freezes and the tools appear next to your selection. There is no separate editor window to open, move or close.
 - **Copied before you ask.** The image is on the clipboard as soon as you release the mouse, ready to paste into Slack, a chat or a document.
@@ -33,7 +33,9 @@ You need macOS 15 or later on a Mac with Apple Silicon.
 
 TShot is now in your menu bar, ready to capture.
 
-To update, quit TShot, download the new version and replace the app in **Applications**.
+TShot updates itself. It checks GitHub for a new version when it starts and then once a day. When there is one, TShot downloads it, checks its signature, then replaces itself and reopens while you are not capturing. If that fails, **Update to…** appears in the menu bar icon so you can try again. This is the only time TShot uses the network, and it never sends your captures anywhere.
+
+Versions 1.0.0 and 1.0.1 can't update themselves. Quit TShot, download the new version and replace the app in **Applications**.
 
 ## Use
 

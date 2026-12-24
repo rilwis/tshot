@@ -212,11 +212,12 @@ func hover(_ button: NSView) -> String? {
 }
 let buttons = bar.subviews.compactMap { $0 as? IconButton }
 check(buttons.allSatisfy { hover($0) == $0.tip }, "hover hiện tên và phím tắt của mọi nút")
-check(buttons.allSatisfy { _ = hover($0); return view.bounds.contains(tip.frame) && !tip.frame.intersects(bar.frame) }, "nhãn nằm trong màn hình")
+check(buttons.allSatisfy { hover($0) != nil && view.bounds.contains(tip.frame) && !tip.frame.intersects(bar.frame) }, "nhãn nằm trong màn hình")
 _ = hover(buttons[1])
 screen("4-hover")
 view.mouseMoved(with: mouse(.mouseMoved, 500, 300))
 check(tip.isHidden, "rời nút thì ẩn nhãn")
+check(Updater.isNewer("1.0.10", than: "1.0.9") && !Updater.isNewer("1.0.1", than: "1.0.1") && !Updater.isNewer("1.0.1", than: "1.1.0"), "so sánh version")
 Export.flush()
 
 print(failures == 0 ? "TẤT CẢ ĐẠT" : "\(failures) LỖI")
