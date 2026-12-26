@@ -151,7 +151,7 @@ if case .failure = upload() { check(true, "không có server thì báo lỗi") }
 if let php = ["/opt/homebrew/bin/php", "/usr/local/bin/php"].first(where: FileManager.default.isExecutableFile) {
     let www = URL(fileURLWithPath: out).appendingPathComponent("server/www")
     try? FileManager.default.removeItem(at: www.deletingLastPathComponent())
-    try! FileManager.default.createDirectory(at: www, withIntermediateDirectories: true)
+    try! FileManager.default.createDirectory(at: www.appendingPathComponent("i"), withIntermediateDirectories: true)
     let script = try! String(contentsOfFile: "../server/index.php", encoding: .utf8)
     try! script.replacingOccurrences(of: "https://tshot.link", with: "http://127.0.0.1:8098")
         .write(to: www.appendingPathComponent("index.php"), atomically: true, encoding: .utf8)
@@ -164,7 +164,7 @@ if let php = ["/opt/homebrew/bin/php", "/usr/local/bin/php"].first(where: FileMa
     let answer = upload()
     print("     ", answer.map { "\($0)" } ?? "hết giờ")
     let link = try? answer?.get()
-    let stored = link.flatMap { try? Data(contentsOf: www.appendingPathComponent($0.lastPathComponent)) }
+    let stored = link.flatMap { try? Data(contentsOf: www.appendingPathComponent($0.path)) }
     check(stored != nil && stored == Export.smallest(final, scale: 2)?.data, "upload và nhận link")
     web.terminate()
 } else { print("      không có PHP, bỏ qua phần upload") }

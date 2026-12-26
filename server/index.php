@@ -3,8 +3,8 @@
  * Nhận ảnh từ TShot, trả về link, xóa sau 7 ngày. Cần PHP 8 có pdo_sqlite.
  *
  * Cài đặt:
- *   1. Chép index.php, .htaccess và .user.ini vào thư mục gốc của tên miền. PHP phải ghi được vào thư mục đó
- *      và vào thư mục cha của nó (nơi đặt tshot.sqlite, để web không đọc được).
+ *   1. Chép mọi thứ trong thư mục này, kể cả các file ẩn, vào thư mục gốc của tên miền. PHP phải ghi được vào
+ *      thư mục i (nơi chứa ảnh) và vào thư mục cha của thư mục gốc (nơi đặt tshot.sqlite, để web không đọc được).
  *   2. Đặt cron chạy mỗi giờ:  0 * * * * php /đường/dẫn/tới/index.php
  *
  * Gỡ một ảnh bị báo cáo và chặn IP đã gửi nó:  php index.php ban k7Qm2xVb9RtL4w.webp
@@ -19,6 +19,7 @@ const MAX_TOTAL = 5 << 30;
 const PER_HOUR = 30;
 const PER_DAY = 100;
 const DATA = __DIR__ . '/../tshot.sqlite';
+const IMAGES = __DIR__ . '/i';
 // https://www.cloudflare.com/ips
 const CLOUDFLARE = [
     '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18',
@@ -99,13 +100,13 @@ function upload(): never
     $letters = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
     for ($name = ''; strlen($name) < 14;) $name .= $letters[random_int(0, strlen($letters) - 1)];
     $name .= ".$type";
-    if (file_put_contents(__DIR__ . "/$name", $data) !== strlen($data)) {
-        @unlink(__DIR__ . "/$name");
+    if (file_put_contents(IMAGES . "/$name", $data) !== strlen($data)) {
+        @unlink(IMAGES . "/$name");
         reply(500, 'The server could not store the image.');
     }
     $db->prepare('INSERT INTO uploads VALUES (?, ?, ?, ?)')->execute([$name, $ip, $now, strlen($data)]);
     $db->exec('COMMIT');
-    reply(201, SITE . "/$name");
+    reply(201, SITE . "/i/$name");
 }
 
 /** Chạy từ cron hoặc dòng lệnh. */
@@ -127,7 +128,7 @@ function manage(array $args): void
         $names = $query->fetchAll(PDO::FETCH_COLUMN);
     }
     foreach ($names as $name) {
-        $file = __DIR__ . "/$name";
+        $file = IMAGES . "/$name";
         if (!is_file($file) || unlink($file)) $db->prepare('DELETE FROM uploads WHERE name = ?')->execute([$name]);
     }
 }

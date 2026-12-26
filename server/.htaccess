@@ -3,8 +3,4 @@ FallbackResource /index.php
 <IfModule mod_headers.c>
 Header always set X-Content-Type-Options nosniff
 Header always set X-Robots-Tag noindex
-# Cloudflare và trình duyệt chỉ giữ ảnh một giờ, để ảnh đã xóa không còn xem được lâu
-<FilesMatch "\.(png|jpg|webp)$">
-Header set Cache-Control "public, max-age=3600"
-</FilesMatch>
 </IfModule>
