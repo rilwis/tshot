@@ -24,15 +24,15 @@ function Key([byte[]]$keys, [int]$wait = 150) {
     foreach ($k in $keys) { [Native]::keybd_event($k, 0, 2, [UIntPtr]::Zero) }
     Wait-UI $wait
 }
-function Move([int]$x, [int]$y) { [Native]::SetCursorPos($x, $y) | Out-Null; Wait-UI 40 }
-function Click([int]$x, [int]$y) { Move $x $y; [Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Wait-UI 40; [Native]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Wait-UI 150 }
+function Point([int]$x, [int]$y) { [Native]::SetCursorPos($x, $y) | Out-Null; Wait-UI 40 }
+function Click([int]$x, [int]$y) { Point $x $y; [Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Wait-UI 40; [Native]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Wait-UI 150 }
 function Drag([int]$x0, [int]$y0, [int]$x1, [int]$y1, [string]$shot) {
-    Move $x0 $y0; [Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Wait-UI 40
-    foreach ($i in 1..5) { Move ($x0 + ($x1 - $x0) * $i / 5) ($y0 + ($y1 - $y0) * $i / 5) }
+    Point $x0 $y0; [Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Wait-UI 40
+    foreach ($i in 1..5) { Point ($x0 + ($x1 - $x0) * $i / 5) ($y0 + ($y1 - $y0) * $i / 5) }
     if ($shot) { Shoot $shot }
     [Native]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Wait-UI 250
 }
-function Overlay { [Native]::FindWindow('TShotOverlay', $null) -ne [IntPtr]::Zero }
+function Overlay { [Native]::FindWindow('TShotOverlay', 'TShot') -ne [IntPtr]::Zero }
 function Shoot([string]$name) {
     $b = [Windows.Forms.SystemInformation]::VirtualScreen
     $image = New-Object Drawing.Bitmap $b.Width, $b.Height
@@ -48,6 +48,7 @@ function Clip([string]$name) {
 function Near($color, [int]$r, [int]$g, [int]$b) { [Math]::Abs($color.R - $r) + [Math]::Abs($color.G - $g) + [Math]::Abs($color.B - $b) -lt 12 }
 function Memory { $app.Refresh(); "riêng $([int]($app.PrivateMemorySize64 / 1KB)) KB, working set $([int]($app.WorkingSet64 / 1KB)) KB, GDI $([Native]::GetGuiResources($app.Handle, 0)), handle $($app.HandleCount)" }
 
+trap { Shoot 'error.png'; break }
 $PRINT = 0x2C; $ESC = 0x1B; $CTRL = 0x11; $SHIFT = 0x10; $ENTER = 0x0D
 New-Item -ItemType Directory -Force $Out | Out-Null
 $saved = Join-Path ([IO.Path]::GetTempPath()) "tshot-$PID"
@@ -88,7 +89,7 @@ Key 0x54; Click 130 330                                         # T: chữ hai d
 Key 0x48; Key 0x49; Key @($SHIFT, $ENTER); Key 0x4F; Key 0x4B
 Shoot '4-typing.png'
 Key $ENTER
-Move 480 429; Wait-UI 200
+Point 480 429; Wait-UI 200
 Shoot '5-annotated.png'
 
 Key @($CTRL, 0x43) 700
