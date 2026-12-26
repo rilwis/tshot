@@ -2,8 +2,8 @@
 # ./build.sh          build ra ../dist/TShot.app
 # ./build.sh install  build rồi cài vào /Applications và mở
 # ./build.sh test     chạy test giao diện, không cần quyền ghi màn hình
-# ./build.sh package  đóng gói ../dist/TShot.app đã build thành .build/TShot.dmg (người dùng tải) và
-#                     .build/TShot.zip (app tự cập nhật bằng file này). Mỗi release phải có cả hai.
+# ./build.sh package  đóng gói ../dist/TShot.app đã build thành .build/TShot.dmg, dùng để tải và để tự cập nhật.
+#                     .build/TShot.zip chỉ dành cho bản 1.1.0 và 1.2.0 tự cập nhật; bỏ khi ít người còn dùng.
 set -euo pipefail
 cd "$(dirname "$0")"
 WEBP=$(brew --prefix webp)
@@ -43,10 +43,9 @@ if [ "${1:-}" = package ]; then
     mkdir .build/dmg
     cp -R "$APP" .build/dmg/
     ln -s /Applications .build/dmg/Applications
-    # ULMO (LZMA) nhỏ nhất, cần macOS 10.15 trở lên. Tạo thẳng ULMO thì file nặng gần gấp đôi so với convert.
-    hdiutil create -quiet -ov -srcfolder .build/dmg -volname TShot -fs APFS -format UDRW .build/raw.dmg
-    hdiutil convert -quiet .build/raw.dmg -format ULMO -o .build/TShot.dmg
-    rm -rf .build/dmg .build/raw.dmg
+    # ULMO (LZMA) nhỏ nhất, cần macOS 10.15 trở lên. Với APFS, tạo thẳng ULMO thì file nặng gần gấp đôi.
+    hdiutil create -quiet -srcfolder .build/dmg -volname TShot -fs HFS+ -format ULMO .build/TShot.dmg
+    rm -rf .build/dmg
     ls -l .build/TShot.dmg .build/TShot.zip
     exit
 fi

@@ -1,20 +1,19 @@
-//! Đọc TShot.exe.sig: "<phiên bản> <chữ ký dạng hex>". `build.sh release` tạo file này.
+//! Đọc câu trả lời của GitHub về bản mới nhất.
 use core::cmp::Ordering;
 
 pub struct Release<'a> {
     pub version: &'a str,
-    pub signature: [u8; 64],
+    pub url: &'a str,
 }
 
-pub fn parse(file: &[u8]) -> Option<Release<'_>> {
-    let (version, hex) = core::str::from_utf8(file).ok()?.trim_end().split_once(' ')?;
-    if version.is_empty() || version.len() > 20 || !version.bytes().all(|b| b.is_ascii_digit() || b == b'.') || hex.len() != 128 { return None }
-    let mut signature = [0; 64];
-    for (byte, pair) in signature.iter_mut().zip(hex.as_bytes().chunks(2)) {
-        let digit = |b: u8| (b as char).to_digit(16);
-        *byte = (digit(pair[0])? * 16 + digit(pair[1])?) as u8;
-    }
-    Some(Release { version, signature })
+/// Chỉ lấy hai giá trị nên không cần đọc cả JSON. Đọc sai cũng không sao: file tải về còn phải đúng chữ ký.
+pub fn parse(json: &[u8]) -> Option<Release<'_>> {
+    let json = core::str::from_utf8(json).ok()?;
+    let version = json.split_once("\"tag_name\"")?.1.split('"').nth(1)?;
+    if version.is_empty() || version.len() > 20 || !version.bytes().all(|b| b.is_ascii_digit() || b == b'.') { return None }
+    let end = json.find("/TShot.exe\"")? + "/TShot.exe".len();
+    let start = json[..end].rfind('"')? + 1;
+    Some(Release { version, url: &json[start..end] })
 }
 
 pub fn is_newer(a: &str, b: &str) -> bool {
@@ -43,12 +42,12 @@ mod tests {
     }
 
     #[test]
-    fn signature_file() {
-        let hex = "0aFF".repeat(32);
-        let release = format!("1.3.0 {hex}\n");
-        let release = parse(release.as_bytes()).unwrap();
-        assert!(release.version == "1.3.0" && release.signature[..3] == [0x0a, 0xff, 0x0a]);
-        for bad in ["", "1.3.0", "Not Found", &format!("v1.3 {hex}"), &format!(" {hex}"), &format!("1.3.0 {}", &hex[2..]), &format!("1.3.0 zz{}", &hex[2..])] {
+    fn github_answer() {
+        let json = r#"{"url":"https://x/1","tag_name": "1.3.0","assets":[{"name":"TShot.dmg","browser_download_url":"https://x/1.3.0/TShot.dmg"},
+            {"name":"TShot.exe","browser_download_url":"https://x/1.3.0/TShot.exe"}],"body":"Get \"TShot.exe\" “now”"}"#;
+        let new = parse(json.as_bytes()).unwrap();
+        assert!(new.version == "1.3.0" && new.url == "https://x/1.3.0/TShot.exe");
+        for bad in ["", "{}", "Not Found", &json.replace("1.3.0\",", "v1.3\","), &json.replace("TShot.exe\"}", "Other.exe\"}")] {
             assert!(parse(bad.as_bytes()).is_none(), "{bad}");
         }
     }

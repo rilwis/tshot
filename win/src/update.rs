@@ -9,8 +9,7 @@ use windows_sys::Win32::Security::Cryptography::*;
 use windows_sys::Win32::Storage::FileSystem::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW;
 
-/// Nơi có TShot.exe và TShot.exe.sig của bản mới nhất. Phải có dấu / ở cuối.
-pub const FEED: &str = "https://github.com/rilwis/tshot/releases/latest/download/";
+pub const FEED: &str = "https://api.github.com/repos/rilwis/tshot/releases/latest";
 /// Khóa công khai ECDSA P-256 (X rồi Y). Khóa riêng ở .signing/update.pem, mất nó thì các bản đã cài không cập nhật được nữa.
 static PUBLIC_KEY: &[u8; 64] = include_bytes!("../update.pub");
 
@@ -36,24 +35,23 @@ pub unsafe fn exe(tail: &str) -> Vec<u16> {
 
 /// Chạy ở luồng phụ. `feed` không có số 0 ở cuối.
 pub unsafe fn check(feed: &[u16]) -> Found {
-    let url = |name| {
-        let mut url = feed.to_vec();
-        push(&mut url, name);
-        url
-    };
-    let mut file = Vec::new();
-    let Some(status) = http::request(&url("TShot.exe.sig"), None, &mut file, 1024) else { return Found::Unknown };
+    let mut json = Vec::new();
+    let status = http::request(feed, None, &mut json, 1 << 20);
     // Bản trước lúc này đã thoát hẳn nên xóa được.
     DeleteFileW(exe(".old").as_ptr());
-    if status != 200 { return if status == 404 { Found::Nothing } else { Found::Unknown } }
-    let Some(new) = release::parse(&file) else { return Found::Nothing };
+    if status == Some(404) { return Found::Nothing }
+    if status != Some(200) { return Found::Unknown }
+    let Some(new) = release::parse(&json) else { return Found::Nothing };
     if !release::is_newer(new.version, env!("CARGO_PKG_VERSION")) { return Found::Nothing }
 
-    // Chữ ký tính trên "<phiên bản>\n" rồi tới file, để không ai đưa lại được một bản cũ có chữ ký thật.
+    // 64 byte cuối của file là chữ ký, tính trên "<phiên bản>\n" rồi tới phần còn lại của file.
+    // Có phiên bản để không ai đưa lại được một bản cũ có chữ ký thật.
     let mut data = new.version.as_bytes().to_vec();
     data.push(b'\n');
     let start = data.len();
-    if http::request(&url("TShot.exe"), None, &mut data, 16 << 20) == Some(200) && signed(&data, &new.signature) && write(&data[start..]) {
+    let mut url = Vec::new();
+    push(&mut url, new.url);
+    if http::request(&url, None, &mut data, 16 << 20) == Some(200) && signed(&data) && write(&data[start..]) {
         return Found::Ready;
     }
     let mut version = Vec::new();
@@ -61,7 +59,8 @@ pub unsafe fn check(feed: &[u16]) -> Found {
     Found::Failed(version)
 }
 
-unsafe fn signed(data: &[u8], signature: &[u8; 64]) -> bool {
+unsafe fn signed(data: &[u8]) -> bool {
+    let Some((data, signature)) = data.split_last_chunk::<64>() else { return false };
     let mut hash = [0u8; 32];
     if BCryptHash(BCRYPT_SHA256_ALG_HANDLE, null(), 0, data.as_ptr(), data.len() as u32, hash.as_mut_ptr(), 32) != 0 { return false }
     let mut blob = [0u8; 72]; // BCRYPT_ECCKEY_BLOB rồi tới khóa

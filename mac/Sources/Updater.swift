@@ -53,15 +53,18 @@ final class Updater {
 
     /// Tải bản mới, đợi tới lúc `isIdle` rồi thay app đang chạy và mở lại.
     func install(isIdle: () -> Bool) async throws {
-        guard let release = available, let asset = release.assets.first(where: { $0.name == "TShot.zip" }) else { throw CocoaError(.fileNoSuchFile) }
+        guard let release = available, let asset = release.assets.first(where: { $0.name == "TShot.dmg" }) else { throw CocoaError(.fileNoSuchFile) }
         let files = FileManager.default, app = Bundle.main.bundleURL
         let temp = try files.url(for: .itemReplacementDirectory, in: .userDomainMask, appropriateFor: app, create: true)
         defer { try? files.removeItem(at: temp) }
         let new = temp.appendingPathComponent("TShot.app")
-        let (zip, _) = try await network.download(from: asset.browser_download_url)
-        defer { try? files.removeItem(at: zip) }
+        let (dmg, _) = try await network.download(from: asset.browser_download_url)
+        defer { try? files.removeItem(at: dmg) }
         try await Task.detached {
-            try Self.run("/usr/bin/ditto", "-x", "-k", zip.path, temp.path)
+            let disk = temp.appendingPathComponent("disk").path
+            try Self.run("/usr/bin/hdiutil", "attach", "-quiet", "-nobrowse", "-readonly", "-mountpoint", disk, dmg.path)
+            defer { try? Self.run("/usr/bin/hdiutil", "detach", "-quiet", "-force", disk) }
+            try Self.run("/usr/bin/ditto", disk + "/TShot.app", new.path)
             try Self.verify(new)
             // Chữ ký không cho biết bản nào mới hơn: chặn việc đưa lại một bản cũ có chữ ký thật.
             guard Self.version(of: new) == release.tag_name else { throw CocoaError(.fileReadCorruptFile) }

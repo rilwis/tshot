@@ -1,5 +1,5 @@
 ﻿# Thử tự cập nhật trên Windows thật với một server giả.
-# powershell -STA -File update.ps1 <thư mục có old.exe, TShot.exe (bản mới) và TShot.exe.sig, ký bằng khóa thử>
+# powershell -STA -File update.ps1 <thư mục có old.exe và TShot.exe (bản 9.0.0), ký bằng khóa thử>
 param([string]$New)
 $ErrorActionPreference = 'Stop'
 Add-Type @'
@@ -37,7 +37,8 @@ $job = Start-Job -ArgumentList $url, $site -ScriptBlock {
 }
 Until { Receive-Job $job -Keep } 20 | Out-Null
 New-Item 'HKCU:\Software\TShot' -Force | Out-Null
-Set-ItemProperty 'HKCU:\Software\TShot' update $url
+Set-ItemProperty 'HKCU:\Software\TShot' update "$($url)latest"
+function Release([string]$version) { [IO.File]::WriteAllText((Join-Path $site 'latest'), "{`"tag_name`":`"$version`",`"assets`":[{`"browser_download_url`":`"$($url)TShot.exe`"}]}") }
 $old = Hash (Join-Path $New 'old.exe'); $good = Hash (Join-Path $New 'TShot.exe')
 Copy-Item (Join-Path $New 'old.exe') $exe
 
@@ -53,15 +54,16 @@ function Refuse([string]$name, [int]$requests) {
 Refuse 'chưa có bản mới' 1
 $bytes = [IO.File]::ReadAllBytes((Join-Path $New 'TShot.exe')); $bytes[5000] = $bytes[5000] -bxor 1
 [IO.File]::WriteAllBytes((Join-Path $site 'TShot.exe'), $bytes)
-Copy-Item (Join-Path $New 'TShot.exe.sig') $site
+Release '9.0.0'
 Refuse 'file bị sửa' 2
-Copy-Item (Join-Path $New 'TShot.exe') $site
-$sig = Get-Content (Join-Path $New 'TShot.exe.sig') -Raw
-[IO.File]::WriteAllText((Join-Path $site 'TShot.exe.sig'), ($sig -replace '^9\.0\.0', '9.0.1'))
+Copy-Item (Join-Path $New 'old.exe') (Join-Path $site 'TShot.exe')
+Refuse 'file không có chữ ký' 2
+Copy-Item (Join-Path $New 'TShot.exe') $site -Force
+Release '9.0.1'
 Refuse 'chữ ký của phiên bản khác' 2
 
 # Bản thật: chờ chụp xong mới cài.
-Copy-Item (Join-Path $New 'TShot.exe.sig') $site
+Release '9.0.0'
 Start-Process $exe
 Check (Until { [Native]::FindWindow('TShot', 'TShot') -ne [IntPtr]::Zero } 5) 'mở bản cũ'
 $first = (Running)[0].Id

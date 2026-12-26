@@ -1,7 +1,7 @@
 #!/bin/bash
 # ./build.sh          build ra ../dist/TShot.exe, dùng được trên macOS và Linux
 # ./build.sh test     chạy unit test trên máy đang dùng (macOS hoặc Linux)
-# ./build.sh release  build rồi ký ra .build/TShot.exe.sig. Mỗi release phải có cả TShot.exe lẫn file này,
+# ./build.sh release  build rồi gắn chữ ký vào 64 byte cuối của TShot.exe. Chỉ phát hành file đã ký,
 #                     nếu không thì app đã cài không tự cập nhật.
 # ./build.sh key      tạo khóa ký mới; chỉ dùng một lần, vì app đã cài chỉ nhận khóa cũ
 # Cần clang và Rust có target x86_64-pc-windows-msvc.
@@ -34,5 +34,6 @@ if [ "${1:-}" = release ]; then
     HEX=$({ echo "$VERSION"; cat ../dist/TShot.exe; } | openssl dgst -sha256 -sign "$KEY" -binary | openssl asn1parse -inform DER |
         sed -n 's/.*INTEGER *://p' | while read -r n; do printf '%64s' "$n" | tr ' ' 0; done)
     [ ${#HEX} = 128 ]
-    echo "$VERSION $HEX" | tee .build/TShot.exe.sig
+    printf "$(sed 's/../\\x&/g' <<< "$HEX")" >> ../dist/TShot.exe
+    echo "Đã ký $VERSION"
 fi
