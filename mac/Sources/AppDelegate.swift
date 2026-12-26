@@ -40,8 +40,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(loginItem)
         menu.addItem(.separator())
         menu.addItem(updateItem)
+        let about = menu.addItem(withTitle: "About TShot", action: #selector(about), keyEquivalent: "")
         menu.addItem(withTitle: "Quit TShot", action: #selector(NSApplication.terminate), keyEquivalent: "q")
-        for item in [capture, folderItem, loginItem, updateItem] { item.target = self }
+        for item in [capture, folderItem, loginItem, updateItem, about] { item.target = self }
 
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         status.button?.image = NSImage(systemSymbolName: "crop", accessibilityDescription: "TShot")
@@ -159,6 +160,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch {
             alert("Couldn’t change Open at Login", error.localizedDescription)
         }
+    }
+
+    @objc private func about() {
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: Self.credits])
+    }
+
+    static var credits: NSAttributedString {
+        let center = NSMutableParagraphStyle()
+        center.alignment = .center
+        let style: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.labelColor, .paragraphStyle: center]
+        let year = Calendar(identifier: .gregorian).component(.year, from: Date())
+        let text = NSMutableAttributedString(string: "Copyright © \(year) Tran Ngoc Tuan Anh\n", attributes: style)
+        text.append(NSAttributedString(string: "rilwis.com", attributes: style.merging([.link: URL(string: "https://rilwis.com")!]) { $1 }))
+        return text
     }
 
     private func askPermission() {

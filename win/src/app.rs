@@ -1,6 +1,6 @@
 //! Icon ở khay hệ thống, phím Print Screen, cài đặt và việc lưu file.
 use crate::export::{self, Image, Job};
-use crate::image::{push, push_bytes};
+use crate::image::{push, push_bytes, push_number};
 use crate::overlay;
 use crate::upload::SERVER;
 use alloc::boxed::Box;
@@ -15,7 +15,8 @@ use windows_sys::Win32::System::Com::CoTaskMemFree;
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::System::Ole::OleInitialize;
 use windows_sys::Win32::System::Registry::*;
-use windows_sys::Win32::System::Threading::{CreateMutexW, WaitForSingleObject, INFINITE};
+use windows_sys::Win32::System::SystemInformation::GetLocalTime;
+use windows_sys::Win32::System::Threading::{CreateMutexW, CreateThread, WaitForSingleObject, INFINITE};
 use windows_sys::Win32::UI::HiDpi::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::Shell::*;
@@ -26,6 +27,7 @@ const SAVED: u32 = WM_APP + 1;
 const CAPTURE: usize = 1;
 const FOLDER: usize = 2;
 const QUIT: usize = 3;
+const ABOUT: usize = 4;
 const KEY: PCWSTR = w!("Software\\TShot");
 const KEYBOARD: PCWSTR = w!("Control Panel\\Keyboard");
 const SNIPPING: PCWSTR = w!("PrintScreenKeyForSnippingEnabled");
@@ -94,6 +96,8 @@ unsafe extern "system" fn proc(window: HWND, message: u32, wp: WPARAM, lp: LPARA
         WM_COMMAND => match wp & 0xFFFF {
             CAPTURE => capture(),
             FOLDER => choose_folder(),
+            // Luồng riêng, vì vòng lặp message của hộp thoại không chuyển phím cho lớp phủ khi đang chụp.
+            ABOUT => { CloseHandle(CreateThread(null(), 0, Some(about), null(), 0, null_mut())); }
             // Chờ ảnh đang ghi hoặc gửi. Tin báo kết quả đã nằm trước WM_CLOSE nên link vẫn kịp vào clipboard.
             QUIT => {
                 for thread in SAVING.0.take() { WaitForSingleObject(thread, INFINITE); }
@@ -189,12 +193,37 @@ unsafe fn menu(window: HWND) {
     AppendMenuW(menu, MF_SEPARATOR, 0, null());
     AppendMenuW(menu, MF_STRING, FOLDER, folder.as_ptr());
     AppendMenuW(menu, MF_SEPARATOR, 0, null());
+    AppendMenuW(menu, MF_STRING, ABOUT, w!("About TShot"));
     AppendMenuW(menu, MF_STRING, QUIT, w!("Quit TShot"));
     let mut p: POINT = zeroed();
     GetCursorPos(&mut p);
     SetForegroundWindow(window); // thiếu dòng này thì bấm ra ngoài menu không đóng
     TrackPopupMenu(menu, TPM_RIGHTBUTTON, p.x, p.y, 0, window, null());
     DestroyMenu(menu);
+}
+
+unsafe extern "system" fn about(_: *mut c_void) -> u32 {
+    let title = w!("About TShot");
+    let open = FindWindowW(w!("#32770"), title);
+    if !open.is_null() {
+        SetForegroundWindow(open);
+        return 0;
+    }
+    let mut now: SYSTEMTIME = zeroed();
+    GetLocalTime(&mut now);
+    let mut text = Vec::new();
+    push(&mut text, concat!("TShot ", env!("CARGO_PKG_VERSION"), "\n\nCopyright © "));
+    push_number(&mut text, now.wYear as u32, 4);
+    push(&mut text, " Tran Ngoc Tuan Anh\nrilwis.com\0");
+    let mut box_: MSGBOXPARAMSW = zeroed();
+    box_.cbSize = size_of::<MSGBOXPARAMSW>() as u32;
+    box_.hInstance = instance();
+    box_.lpszText = text.as_ptr();
+    box_.lpszCaption = title;
+    box_.dwStyle = MB_OK | MB_USERICON | MB_SETFOREGROUND;
+    box_.lpszIcon = 1 as PCWSTR; // icon.res
+    MessageBoxIndirectW(&box_);
+    0
 }
 
 // MARK: Cài đặt, ở HKEY_CURRENT_USER\Software\TShot
