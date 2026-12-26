@@ -71,6 +71,7 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $saved = Join-Path ([IO.Path]::GetTempPath()) "tshot-$PID"
 New-Item 'HKCU:\Software\TShot' -Force | Out-Null
 Set-ItemProperty 'HKCU:\Software\TShot' folder $saved
+Set-ItemProperty 'HKCU:\Software\TShot' update 'http://127.0.0.1:1/' # không tự cập nhật giữa lúc thử
 
 # Nền biết trước màu: trái trắng, phải xanh, bên dưới là sọc để thử làm mờ.
 $form = New-Object Windows.Forms.Form -Property @{ FormBorderStyle = 'None'; StartPosition = 'Manual'; Location = '0,0'; Size = '800,600'; TopMost = $true; BackColor = 'White'; ShowInTaskbar = $false }

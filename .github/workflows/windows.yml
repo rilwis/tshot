@@ -21,6 +21,19 @@ jobs:
         with:
           name: tshot
           path: dist/TShot.exe
+      # Bản cũ và bản mới để thử tự cập nhật, ký bằng khóa tạo riêng cho lần chạy này.
+      - run: |
+          ./build.sh key
+          ./build.sh
+          mkdir ../update
+          mv ../dist/TShot.exe ../update/old.exe
+          perl -0pi -e 's/(name = "tshot"\nversion = ")[^"]+/${1}9.0.0/' Cargo.toml Cargo.lock
+          ./build.sh release
+          mv ../dist/TShot.exe .build/TShot.exe.sig ../update/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: update
+          path: update
   smoke:
     needs: build
     runs-on: windows-latest
@@ -35,3 +48,13 @@ jobs:
         with:
           name: screenshots
           path: shots
+  update:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: update
+          path: new
+      - run: powershell -STA -ExecutionPolicy Bypass -File win/tests/update.ps1 "$PWD\new"
