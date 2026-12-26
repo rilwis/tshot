@@ -1,0 +1,37 @@
+name: Windows
+on:
+  push:
+    paths: ["win/**", "shared/webp.*", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["win/**", "shared/webp.*", ".github/workflows/windows.yml"]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: win
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup target add x86_64-pc-windows-msvc
+      - run: cargo test --locked --target x86_64-unknown-linux-gnu
+      - run: cargo build --locked --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tshot
+          path: win/target/x86_64-pc-windows-msvc/release/tshot.exe
+  smoke:
+    needs: build
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: tshot
+      - run: powershell -STA -ExecutionPolicy Bypass -File win/tests/smoke.ps1 "$PWD\tshot.exe" "$PWD\shots"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: shots

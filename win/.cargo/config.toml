@@ -1,0 +1,7 @@
+# Không dùng std hay CRT nên chỉ cần rust-lld đi kèm Rust: build được trên cả macOS lẫn Windows, không cần Visual Studio.
+[build]
+target = "x86_64-pc-windows-msvc"
+
+[target.'cfg(all(windows, target_env = "msvc"))']
+linker = "rust-lld"
+rustflags = ["-Clink-arg=/ENTRY:start", "-Clink-arg=/SUBSYSTEM:WINDOWS", "-Clink-arg=/NODEFAULTLIB"]

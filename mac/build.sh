@@ -1,9 +1,9 @@
 #!/bin/bash
-# ./build.sh          build ra build/TShot.app
-# ./build.sh install  build rồi cài vào /Applications và mở
-# ./build.sh test     chạy test giao diện, không cần quyền ghi màn hình
+# ./mac/build.sh          build ra build/TShot.app
+# ./mac/build.sh install  build rồi cài vào /Applications và mở
+# ./mac/build.sh test     chạy test giao diện, không cần quyền ghi màn hình
 set -euo pipefail
-cd "$(dirname "$0")"
+cd "$(dirname "$0")/.."
 WEBP=$(brew --prefix webp)
 mkdir -p build
 
@@ -17,29 +17,29 @@ if [ -f "$INC/module.modulemap" ] && [ -f "$INC/bridging.modulemap" ]; then
     VFS=(-vfsoverlay build/vfs.yaml -Xcc -ivfsoverlay -Xcc build/vfs.yaml)
 fi
 
-clang -Os -c Sources/webp.c -I"$WEBP/include" -mmacosx-version-min=15.0 -o build/webp.o
+clang -Os -c shared/webp.c -I"$WEBP/include" -mmacosx-version-min=15.0 -o build/webp.o
 compile() { # <output> <file main>
     local out=$1 main=$2
     swiftc -swift-version 5 -target arm64-apple-macos15.0 -Osize -wmo ${VFS[@]+"${VFS[@]}"} \
-        -import-objc-header Sources/webp.h \
-        $(ls Sources/*.swift | grep -v main.swift) "$main" build/webp.o \
+        -import-objc-header shared/webp.h \
+        $(ls mac/Sources/*.swift | grep -v main.swift) "$main" build/webp.o \
         "$WEBP/lib/libwebp.a" "$WEBP/lib/libsharpyuv.a" \
         -Xlinker -dead_strip -o "$out"
 }
 
 if [ "${1:-}" = test ]; then
     mkdir -p build/test
-    compile build/test/run Tests/main.swift
+    compile build/test/run mac/Tests/main.swift
     exec build/test/run build/test
 fi
 
 APP=build/TShot.app
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-compile "$APP/Contents/MacOS/TShot" Sources/main.swift
+compile "$APP/Contents/MacOS/TShot" mac/Sources/main.swift
 strip -x "$APP/Contents/MacOS/TShot"
-cp Info.plist "$APP/Contents/"
-cp AppIcon.icns "$APP/Contents/Resources/"
+cp mac/Info.plist "$APP/Contents/"
+cp mac/AppIcon.icns "$APP/Contents/Resources/"
 cp "$WEBP/COPYING" "$APP/Contents/Resources/libwebp-LICENSE.txt" # giấy phép BSD yêu cầu kèm theo bản phân phối
 
 # Chứng chỉ tự ký cố định để macOS không hỏi lại quyền sau mỗi lần build.

@@ -1,0 +1,242 @@
+//! Icon ở khay hệ thống, phím Print Screen, cài đặt và việc lưu file.
+use crate::export::{self, Image, Job};
+use crate::image::{push, push_bytes};
+use crate::overlay;
+use alloc::boxed::Box;
+use alloc::vec::Vec;
+use core::cell::Cell;
+use core::ffi::c_void;
+use core::mem::{size_of, zeroed};
+use core::ptr::{null, null_mut};
+use windows_sys::core::{w, PCWSTR};
+use windows_sys::Win32::Foundation::*;
+use windows_sys::Win32::System::Com::CoTaskMemFree;
+use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows_sys::Win32::System::Ole::OleInitialize;
+use windows_sys::Win32::System::Registry::*;
+use windows_sys::Win32::System::Threading::{CreateMutexW, WaitForSingleObject, INFINITE};
+use windows_sys::Win32::UI::HiDpi::*;
+use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
+use windows_sys::Win32::UI::Shell::*;
+use windows_sys::Win32::UI::WindowsAndMessaging::*;
+
+const TRAY: u32 = WM_APP;
+const SAVED: u32 = WM_APP + 1;
+const CAPTURE: usize = 1;
+const FOLDER: usize = 2;
+const QUIT: usize = 3;
+const ICON: &[u8] = include_bytes!("../icon.png");
+const KEY: PCWSTR = w!("Software\\TShot");
+
+/// Chỉ dùng ở luồng chính.
+struct Global<T>(Cell<T>);
+unsafe impl<T> Sync for Global<T> {}
+static WINDOW: Global<HWND> = Global(Cell::new(null_mut()));
+static TASKBAR_CREATED: Global<u32> = Global(Cell::new(0));
+/// Các luồng đang ghi file, để chờ trước khi thoát.
+static SAVING: Global<Vec<HANDLE>> = Global(Cell::new(Vec::new()));
+/// File vừa lưu, để mở khi bấm vào thông báo.
+static LAST: Global<Vec<u16>> = Global(Cell::new(Vec::new()));
+
+pub unsafe fn run() {
+    CreateMutexW(null(), 0, w!("TShot.SingleInstance"));
+    if GetLastError() == ERROR_ALREADY_EXISTS { return }
+    SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
+
+    register(w!("TShot"), Some(proc), null_mut(), 0);
+    overlay::register();
+    let window = CreateWindowExW(0, w!("TShot"), w!("TShot"), 0, 0, 0, 0, 0, null_mut(), null_mut(), instance(), null());
+    WINDOW.0.set(window);
+    TASKBAR_CREATED.0.set(RegisterWindowMessageW(w!("TaskbarCreated")));
+    tray(NIM_ADD);
+    if RegisterHotKey(window, CAPTURE as i32, MOD_NOREPEAT, VK_SNAPSHOT as u32) == 0 {
+        alert(w!("Another app is using the Print Screen key. On Windows 11, turn off \"Use the Print screen key to open screen capture\" in Settings > Accessibility > Keyboard, then reopen TShot.\n\nYou can still capture from the TShot icon in the taskbar."));
+    }
+
+    let mut message: MSG = zeroed();
+    while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
+        if overlay::filter(&message) { continue }
+        TranslateMessage(&message);
+        DispatchMessageW(&message);
+        overlay::after(&message);
+    }
+    tray(NIM_DELETE);
+    for thread in SAVING.0.take() { WaitForSingleObject(thread, INFINITE); }
+}
+
+pub unsafe fn instance() -> HINSTANCE {
+    GetModuleHandleW(null())
+}
+
+pub unsafe fn register(name: PCWSTR, proc: WNDPROC, cursor: HCURSOR, style: WNDCLASS_STYLES) {
+    let mut class: WNDCLASSW = zeroed();
+    class.style = style;
+    class.lpfnWndProc = proc;
+    class.hInstance = instance();
+    class.hCursor = cursor;
+    class.lpszClassName = name;
+    RegisterClassW(&class);
+}
+
+pub unsafe fn alert(text: PCWSTR) {
+    MessageBoxW(null_mut(), text, w!("TShot"), MB_OK | MB_ICONINFORMATION | MB_SETFOREGROUND);
+}
+
+unsafe extern "system" fn proc(window: HWND, message: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match message {
+        WM_HOTKEY => capture(),
+        WM_COMMAND => match wp & 0xFFFF {
+            CAPTURE => capture(),
+            FOLDER => choose_folder(),
+            QUIT => { DestroyWindow(window); }
+            _ => {}
+        },
+        TRAY => match lp as u32 {
+            WM_LBUTTONUP => capture(),
+            WM_RBUTTONUP => menu(window),
+            NIN_BALLOONUSERCLICK => reveal(),
+            _ => {}
+        },
+        SAVED => saved(*Box::from_raw(lp as *mut Job)),
+        WM_DESTROY => PostQuitMessage(0),
+        // Explorer khởi động lại thì khay mất icon.
+        _ if message == TASKBAR_CREATED.0.get() && message != 0 => tray(NIM_ADD),
+        _ => return DefWindowProcW(window, message, wp, lp),
+    }
+    0
+}
+
+unsafe fn capture() {
+    overlay::begin(number(w!("tool"), 1), number(w!("size"), 1));
+}
+
+// MARK: Khay hệ thống
+
+unsafe fn tray_data() -> NOTIFYICONDATAW {
+    let mut data: NOTIFYICONDATAW = zeroed();
+    data.cbSize = size_of::<NOTIFYICONDATAW>() as u32;
+    data.hWnd = WINDOW.0.get();
+    data
+}
+
+fn fill(to: &mut [u16], text: &[u16]) {
+    let n = text.len().min(to.len() - 1);
+    to[..n].copy_from_slice(&text[..n]);
+}
+
+unsafe fn tray(action: NOTIFY_ICON_MESSAGE) {
+    let mut data = tray_data();
+    data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
+    data.uCallbackMessage = TRAY;
+    if action == NIM_ADD {
+        data.hIcon = CreateIconFromResourceEx(ICON.as_ptr(), ICON.len() as u32, 1, 0x0003_0000, 0, 0, LR_DEFAULTCOLOR);
+        let mut tip = Vec::new();
+        push(&mut tip, "TShot (Print Screen)");
+        fill(&mut data.szTip, &tip);
+    }
+    Shell_NotifyIconW(action, &data);
+}
+
+unsafe fn menu(window: HWND) {
+    let mut folder = Vec::new();
+    push(&mut folder, "Save to: ");
+    folder.extend_from_slice(&save_folder());
+    push(&mut folder, "…\0");
+
+    let menu = CreatePopupMenu();
+    AppendMenuW(menu, MF_STRING, CAPTURE, w!("Capture Area\tPrint Screen"));
+    AppendMenuW(menu, MF_SEPARATOR, 0, null());
+    AppendMenuW(menu, MF_STRING, FOLDER, folder.as_ptr());
+    AppendMenuW(menu, MF_SEPARATOR, 0, null());
+    AppendMenuW(menu, MF_STRING, QUIT, w!("Quit TShot"));
+    let mut p: POINT = zeroed();
+    GetCursorPos(&mut p);
+    SetForegroundWindow(window); // thiếu dòng này thì bấm ra ngoài menu không đóng
+    TrackPopupMenu(menu, TPM_RIGHTBUTTON, p.x, p.y, 0, window, null());
+    DestroyMenu(menu);
+}
+
+// MARK: Cài đặt, ở HKEY_CURRENT_USER\Software\TShot
+
+unsafe fn number(name: PCWSTR, default: usize) -> usize {
+    let (mut value, mut size) = (0u32, 4u32);
+    let status = RegGetValueW(HKEY_CURRENT_USER, KEY, name, RRF_RT_REG_DWORD, null_mut(), &mut value as *mut u32 as *mut c_void, &mut size);
+    if status == 0 { value as usize } else { default }
+}
+
+/// Nhớ công cụ và cỡ nét cho lần chụp sau.
+pub unsafe fn remember(tool: usize, size: usize) {
+    for (name, value) in [(w!("tool"), tool as u32), (w!("size"), size as u32)] {
+        RegSetKeyValueW(HKEY_CURRENT_USER, KEY, name, REG_DWORD, &value as *const u32 as *const c_void, 4);
+    }
+}
+
+/// Không có số 0 ở cuối.
+unsafe fn save_folder() -> Vec<u16> {
+    let mut path = [0u16; MAX_PATH as usize];
+    let mut size = size_of::<[u16; MAX_PATH as usize]>() as u32;
+    let status = RegGetValueW(HKEY_CURRENT_USER, KEY, w!("folder"), RRF_RT_REG_SZ, null_mut(), path.as_mut_ptr() as *mut c_void, &mut size);
+    if status != 0 || path[0] == 0 { SHGetFolderPathW(null_mut(), CSIDL_MYPICTURES as i32, null_mut(), 0, path.as_mut_ptr()); }
+    let length = path.iter().position(|c| *c == 0).unwrap_or(0);
+    path[..length].to_vec()
+}
+
+unsafe fn choose_folder() {
+    OleInitialize(null());
+    let mut info: BROWSEINFOW = zeroed();
+    info.lpszTitle = w!("Save screenshots to:");
+    info.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
+    let chosen = SHBrowseForFolderW(&info);
+    if chosen.is_null() { return }
+    let mut path = [0u16; MAX_PATH as usize];
+    if SHGetPathFromIDListW(chosen, path.as_mut_ptr()) != 0 {
+        let length = path.iter().position(|c| *c == 0).unwrap_or(0);
+        RegSetKeyValueW(HKEY_CURRENT_USER, KEY, w!("folder"), REG_SZ, path.as_ptr() as *const c_void, (length as u32 + 1) * 2);
+    }
+    CoTaskMemFree(chosen as *const c_void);
+}
+
+// MARK: Lưu
+
+pub unsafe fn save(image: Image) {
+    let thread = export::save(image, save_folder(), WINDOW.0.get(), SAVED);
+    let mut saving = SAVING.0.take();
+    saving.retain(|thread| {
+        let done = WaitForSingleObject(*thread, 0) == WAIT_OBJECT_0;
+        if done { CloseHandle(*thread); }
+        !done
+    });
+    if !thread.is_null() { saving.push(thread) }
+    SAVING.0.set(saving);
+}
+
+unsafe fn saved(job: Job) {
+    let Some((path, bytes)) = job.saved else {
+        export::copy(&job.image, WINDOW.0.get());
+        alert(w!("Couldn't save the file. The image was copied to the clipboard so you don't lose it."));
+        return;
+    };
+    let mut data = tray_data();
+    data.uFlags = NIF_INFO;
+    data.dwInfoFlags = NIIF_NOSOUND;
+    let mut title = Vec::new();
+    push(&mut title, "Saved · ");
+    push_bytes(&mut title, bytes);
+    fill(&mut data.szInfoTitle, &title);
+    let name = path.iter().rposition(|c| *c == b'\\' as u16).map_or(0, |i| i + 1);
+    fill(&mut data.szInfo, &path[name..]);
+    Shell_NotifyIconW(NIM_MODIFY, &data);
+    LAST.0.set(path);
+}
+
+/// Mở thư mục và chọn sẵn file vừa lưu.
+unsafe fn reveal() {
+    let path = LAST.0.take();
+    if path.is_empty() { return }
+    let mut arguments = Vec::new();
+    push(&mut arguments, "/select,\"");
+    arguments.extend_from_slice(&path[..path.len() - 1]);
+    push(&mut arguments, "\"\0");
+    ShellExecuteW(null_mut(), null(), w!("explorer.exe"), arguments.as_ptr(), null(), SW_SHOWNORMAL);
+    LAST.0.set(path);
+}
