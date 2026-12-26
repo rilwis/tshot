@@ -12,11 +12,24 @@ public static class Native {
     [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr FindWindow(string cls, string title);
     [DllImport("user32.dll")] public static extern int GetGuiResources(IntPtr process, int kind);
+    delegate bool Each(IntPtr window, IntPtr extra);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr extra);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int size);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    static string Name(IntPtr window) { var name = new System.Text.StringBuilder(99); GetClassName(window, name, 99); return name.ToString(); }
+    // Các cửa sổ đang hiện của app, và cửa sổ đang active.
+    public static string Windows(uint app) {
+        string all = "";
+        EnumWindows((window, extra) => { uint p; GetWindowThreadProcessId(window, out p); if (p == app && IsWindowVisible(window)) all += Name(window) + " "; return true; }, IntPtr.Zero);
+        return all + "| active: " + Name(GetForegroundWindow());
+    }
 }
 '@
 [Native]::SetProcessDPIAware() | Out-Null
 $script:failed = 0
-function Check([bool]$ok, [string]$name) { if ($ok) { "ok    $name" } else { "FAIL  $name"; $script:failed++ } }
+function Check([bool]$ok, [string]$name) { if ($ok) { "ok    $name" } else { "FAIL  $name [$([Native]::Windows($app.Id))]"; $script:failed++ } }
 function Wait-UI([int]$ms) { $end = (Get-Date).AddMilliseconds($ms); while ((Get-Date) -lt $end) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 } }
 function Key([byte[]]$keys, [int]$wait = 150) {
     foreach ($k in $keys) { [Native]::keybd_event($k, 0, 0, [UIntPtr]::Zero) }
@@ -30,6 +43,7 @@ function Drag([int]$x0, [int]$y0, [int]$x1, [int]$y1, [string]$shot) {
     Point $x0 $y0; [Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Wait-UI 40
     foreach ($i in 1..5) { Point ($x0 + ($x1 - $x0) * $i / 5) ($y0 + ($y1 - $y0) * $i / 5) }
     if ($shot) { Shoot $shot }
+    if ($shot) { "      đang kéo: $([Native]::Windows($app.Id))" }
     [Native]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Wait-UI 250
 }
 function Overlay { [Native]::FindWindow('TShotOverlay', 'TShot') -ne [IntPtr]::Zero }
@@ -69,7 +83,8 @@ $second = Start-Process $Exe -PassThru; Wait-UI 1000
 Check $second.HasExited 'chỉ chạy một bản'
 
 [Windows.Forms.Clipboard]::Clear()
-Key $PRINT 700
+Key $PRINT 0
+foreach ($i in 1..14) { "      $($i * 50) ms: $(Overlay) $([Native]::Windows($app.Id))"; Wait-UI 50 }
 Check (Overlay) 'Print Screen mở lớp phủ'
 Drag 100 100 499 399 '1-drag.png'
 Check (Overlay) 'thả chuột thì vẫn mở để ghi chú'
