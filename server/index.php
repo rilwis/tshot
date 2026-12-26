@@ -154,6 +154,6 @@ if (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) !== '/') reply(404, 'This i
 <title>TShot</title>
 <style>body { font: 17px/1.5 system-ui; max-width: 34em; margin: 15vh auto; padding: 0 1em }</style>
 <h1>TShot</h1>
-<p>Screenshots shared with <a href="https://github.com/rilwis/tshot">TShot</a>, a tiny screenshot tool for macOS and Windows. Anyone who has a link can see the image. Every image is deleted after 7 days.</p>
+<p>Screenshots shared with <a href="https://rilwis.com/projects/tshot/">TShot</a>, a tiny screenshot tool for macOS and Windows. Anyone who has a link can see the image. Every image is deleted after 7 days.</p>
 <p>The sender's IP address is kept with the image to stop abuse, and is deleted with it, unless the address is blocked for abuse.</p>
 <p>To report an image, send its link to <a href="mailto:<?= EMAIL ?>"><?= EMAIL ?></a>.</p>
