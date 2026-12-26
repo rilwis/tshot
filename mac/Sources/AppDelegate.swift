@@ -164,7 +164,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc private func about() {
         NSApp.activate()
-        NSApp.orderFrontStandardAboutPanel(options: [.credits: Self.credits])
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: Self.credits, .version: ""]) // version rỗng thì ẩn số build
     }
 
     static var credits: NSAttributedString {
