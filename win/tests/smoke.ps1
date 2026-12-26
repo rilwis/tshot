@@ -201,7 +201,7 @@ Check ($info.ProductName -eq 'TShot' -and $info.ProductVersion -match '^\d+\.\d+
 Wait-UI 700
 Check ([Native]::FindWindow('#32770', 'About TShot') -ne [IntPtr]::Zero) 'mở About'
 Shoot '10-about.png'
-Key 0x09 200; Key 0x20 700 # Tab tới "Show licenses", Space
+Key 0x09 200; Key 0x09 200; Key 0x20 700 # Tab qua link tới "Show licenses", Space
 Shoot '11-licenses.png'
 Key 0x1B 400
 Check ([Native]::FindWindow('#32770', 'About TShot') -eq [IntPtr]::Zero) 'đóng About'
