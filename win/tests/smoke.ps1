@@ -193,6 +193,7 @@ Wait-UI 1000; $after = [Native]::GetGuiResources($app.Handle, 0)
 "      sau 14 lần chụp: $(Memory)"
 Check ($after -le $before + 2) "không rò rỉ GDI ($before → $after)"
 Check (-not $app.HasExited) 'vẫn chạy'
+$form.TopMost = $false
 [Native]::PostMessage([Native]::FindWindow('TShot', 'TShot'), 0x111, [IntPtr]4, [IntPtr]::Zero) | Out-Null # About TShot
 Wait-UI 700
 Check ([Native]::FindWindow('#32770', 'About TShot') -ne [IntPtr]::Zero) 'mở About'
