@@ -86,8 +86,6 @@ if ($app.HasExited) { "exit code $($app.ExitCode)"; exit 1 }
 $second = Start-Process $Exe -PassThru; Wait-UI 1000
 Check $second.HasExited 'chỉ chạy một bản'
 
-foreach ($i in 1..4) { Key $PRINT 700; $on = Overlay; "      lần $($i): $on $([Native]::Windows($app.Id))"; if ($on) { Key $ESC 300; break } } # tạm
-
 [Windows.Forms.Clipboard]::Clear()
 Key $PRINT 700
 Check (Overlay) 'Print Screen mở lớp phủ'
@@ -108,6 +106,9 @@ Key 0x4E; Click 380 250; Click 430 250                          # N: hai số
 Key 0x54; Click 130 330                                         # T: chữ hai dòng
 Key 0x48; Key 0x49; Key @($SHIFT, $ENTER); Key 0x4F; Key 0x4B
 Shoot '4-typing.png'
+$image = New-Object Drawing.Bitmap (Join-Path $Out '4-typing.png')
+Check ((Near $image.GetPixel(200, 500) 153 153 153) -and (Near $image.GetPixel(520, 480) 0 0 153)) 'ô gõ chữ không hiện ra ngoài'
+$image.Dispose()
 Key $ENTER
 Point 480 429; Wait-UI 200
 Shoot '5-annotated.png'

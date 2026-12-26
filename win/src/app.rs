@@ -55,7 +55,7 @@ pub unsafe fn run() {
     tray(NIM_ADD);
     if take_print_screen() { SetTimer(window, 6, 500, None); }
     if !hotkey(window) {
-        alert(w!("Another app is using the Print Screen key. On Windows 11, turn off \"Use the Print screen key to open screen capture\" in Settings > Accessibility > Keyboard, then reopen TShot.\n\nYou can still capture from the TShot icon in the taskbar."));
+        alert(w!("Another app is using the Print Screen key. Turn off that key in the other app, then reopen TShot.\n\nYou can still capture from the TShot icon in the taskbar."));
     }
 
     let mut message: MSG = zeroed();

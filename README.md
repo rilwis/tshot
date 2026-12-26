@@ -47,7 +47,7 @@ You need Windows 10 or later on a 64-bit Intel or AMD PC. The Windows app is new
 
 1. Download [**TShot.exe**](https://github.com/rilwis/tshot/releases/latest/download/TShot.exe), move it to a folder you want to keep it in, and open it. There is nothing to install.
 2. TShot is not code-signed, so Windows may show **Windows protected your PC**. Click **More info**, then **Run anyway**.
-3. If TShot says that another app is using <kbd>Print Screen</kbd>, turn off **Use the Print screen key to open screen capture** in **Settings → Accessibility → Keyboard**, then open TShot again.
+3. If TShot says that another app is using <kbd>Print Screen</kbd>, turn off that key in the other app, then open TShot again.
 
 TShot is now in the notification area of the taskbar, ready to capture.
 
@@ -87,6 +87,7 @@ Files are saved to your Pictures folder with names like `2026-12-23 at 20.45.10.
 
 - Pixelation can sometimes be reversed. Don't rely on it for passwords or card numbers; leave them out of the capture.
 - On a Mac, if TShot ever crashes, <kbd>⌘</kbd><kbd>⇧</kbd><kbd>4</kbd> stays off until you open it again. Quitting normally gives the shortcut back to macOS.
+- On Windows 11, TShot turns off **Use the Print screen key to open screen capture** (**Settings → Accessibility → Keyboard**) while it is running and restores it when you quit. If TShot ever crashes, open it and quit it once to restore the setting.
 
 ## License
 
