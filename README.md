@@ -40,8 +40,6 @@ TShot is now in your menu bar, ready to capture.
 
 The Mac app updates itself. It checks GitHub for a new version when it starts and then once a day. When there is one, TShot downloads it, checks its signature, then replaces itself and reopens while you are not capturing. If that fails, **Update to…** appears in the menu bar icon so you can try again.
 
-Versions 1.2.0 and older can't update themselves to a newer version. Quit TShot, download the new version and replace the app in **Applications**.
-
 ### Windows
 
 You need Windows 10 or later on a 64-bit Intel or AMD PC. The Windows app is new, so please [report any problem](https://github.com/rilwis/tshot/issues) you find.
@@ -53,8 +51,6 @@ You need Windows 10 or later on a 64-bit Intel or AMD PC. The Windows app is new
 TShot is now in the notification area of the taskbar, ready to capture.
 
 The Windows app updates itself in the same way. If it can't, for example because it is in a folder that TShot can't write to, **Download TShot…** appears in the menu of its icon. It doesn't open at login yet.
-
-Version 1.2.0 for Windows can't update itself. Quit TShot, download the new version and replace the file.
 
 ## Use
 
