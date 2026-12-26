@@ -13,13 +13,20 @@ declare(strict_types=1);
 
 const SITE = 'https://tshot.link'; // đổi cùng lúc với mac/Sources/Upload.swift và win/src/upload.rs
 const EMAIL = 'abuse@tshot.link';
-const IP_FROM = 'REMOTE_ADDR';        // nếu dùng proxy của Cloudflare: HTTP_CF_CONNECTING_IP
 const KEEP = 7 * 86400;
 const MAX_FILE = 10 << 20;
 const MAX_TOTAL = 5 << 30;
 const PER_HOUR = 30;
 const PER_DAY = 100;
 const DATA = __DIR__ . '/../tshot.sqlite';
+// https://www.cloudflare.com/ips
+const CLOUDFLARE = [
+    '173.245.48.0/20', '103.21.244.0/22', '103.22.200.0/22', '103.31.4.0/22', '141.101.64.0/18',
+    '108.162.192.0/18', '190.93.240.0/20', '188.114.96.0/20', '197.234.240.0/22', '198.41.128.0/17',
+    '162.158.0.0/15', '104.16.0.0/13', '104.24.0.0/14', '172.64.0.0/13', '131.0.72.0/22',
+    '2400:cb00::/32', '2606:4700::/32', '2803:f800::/32', '2405:b500::/32', '2405:8100::/32',
+    '2a06:98c0::/29', '2c0f:f248::/32',
+];
 const TYPES = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'];
 
 function db(): PDO
@@ -45,10 +52,27 @@ function reply(int $status, string $text): never
     exit($text);
 }
 
-/** Một nhà mạng cấp cả dải /64 cho mỗi khách IPv6, nên tính cả dải là một. */
+function in_range(string $raw, string $range): bool
+{
+    [$base, $bits] = explode('/', $range);
+    $base = inet_pton($base);
+    if (strlen($base) !== strlen($raw)) return false;
+    $mask = str_pad(str_repeat("\xff", $bits >> 3) . chr(0xff00 >> ($bits & 7) & 0xff), strlen($raw), "\0");
+    return ($raw & $mask) === ($base & $mask);
+}
+
+/**
+ * IP của người gửi. Chỉ tin CF-Connecting-IP khi yêu cầu thật sự đến từ Cloudflare: gửi thẳng tới host thì ai cũng tự điền được.
+ * Một nhà mạng cấp cả dải /64 cho mỗi khách IPv6, nên tính cả dải là một.
+ */
 function ip(): string
 {
-    $raw = inet_pton($_SERVER[IP_FROM] ?? '') ?: reply(400, 'Unknown address.');
+    $raw = inet_pton($_SERVER['REMOTE_ADDR']);
+    foreach (CLOUDFLARE as $range) {
+        if (!in_range($raw, $range)) continue;
+        $raw = @inet_pton($_SERVER['HTTP_CF_CONNECTING_IP'] ?? '') ?: reply(400, 'Unknown address.');
+        break;
+    }
     return strlen($raw) === 16 ? inet_ntop(substr($raw, 0, 8) . str_repeat("\0", 8)) : inet_ntop($raw);
 }
 
