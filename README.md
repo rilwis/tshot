@@ -4,7 +4,7 @@ A tiny screenshot tool for macOS and Windows. Press <kbd>⌘</kbd><kbd>⇧</kbd>
 
 ![TShot annotating a selected area with numbers, an arrow, text, a rectangle and pixelation](docs/screenshot.webp)
 
-**Download:** [macOS](https://github.com/rilwis/tshot/releases/latest/download/TShot.zip) · [Windows](https://github.com/rilwis/tshot/releases/latest/download/TShot.exe)
+**Download:** [macOS](https://github.com/rilwis/tshot/releases/latest/download/TShot.dmg) · [Windows](https://github.com/rilwis/tshot/releases/latest/download/TShot.exe)
 
 ## Why TShot
 
@@ -31,8 +31,8 @@ As an example of the file sizes, this is a 1440 × 960 test image with annotatio
 
 You need macOS 15 or later on a Mac with Apple Silicon.
 
-1. Download [**TShot.zip**](https://github.com/rilwis/tshot/releases/latest/download/TShot.zip) and unzip it.
-2. Move **TShot** to your **Applications** folder and open it.
+1. Download [**TShot.dmg**](https://github.com/rilwis/tshot/releases/latest/download/TShot.dmg) and open it.
+2. Drag **TShot** to **Applications**, then open it from there.
 3. TShot is not notarized by Apple, so macOS blocks it the first time. Click **Done**, go to **System Settings → Privacy & Security**, scroll down and click **Open Anyway** next to TShot. You only do this once.
 4. Turn on TShot in **System Settings → Privacy & Security → Screen & System Audio Recording**, then quit TShot from the menu bar and open it again.
 
