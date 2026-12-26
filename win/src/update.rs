@@ -10,8 +10,8 @@ use windows_sys::Win32::Storage::FileSystem::*;
 use windows_sys::Win32::System::LibraryLoader::GetModuleFileNameW;
 
 pub const FEED: &str = "https://api.github.com/repos/rilwis/tshot/releases/latest";
-/// Khóa công khai ECDSA P-256 (X rồi Y). Khóa riêng ở .signing/update.pem, mất nó thì các bản đã cài không cập nhật được nữa.
-static PUBLIC_KEY: &[u8; 64] = include_bytes!("../update.pub");
+/// Khóa công khai ECDSA P-256 (X rồi Y). Khóa riêng ở .signing/windows-update.pem, mất nó thì các bản đã cài không cập nhật được nữa.
+static PUBLIC_KEY: &[u8; 64] = include_bytes!(env!("APP_UPDATE_KEY"));
 
 pub enum Found {
     /// Không hỏi được, thử lại sau.
@@ -42,12 +42,11 @@ pub unsafe fn check(feed: &[u16]) -> Found {
     if status == Some(404) { return Found::Nothing }
     if status != Some(200) { return Found::Unknown }
     let Some(new) = release::parse(&json) else { return Found::Nothing };
-    if !release::is_newer(new.version, env!("CARGO_PKG_VERSION")) { return Found::Nothing }
+    if !release::is_newer(new.version, env!("APP_VERSION")) { return Found::Nothing }
 
-    // 64 byte cuối của file là chữ ký, tính trên "<phiên bản>\n" rồi tới phần còn lại của file.
+    // 64 byte cuối của file là chữ ký, tính trên số phiên bản rồi tới phần còn lại của file.
     // Có phiên bản để không ai đưa lại được một bản cũ có chữ ký thật.
     let mut data = new.version.as_bytes().to_vec();
-    data.push(b'\n');
     let start = data.len();
     let mut url = Vec::new();
     push(&mut url, new.url);

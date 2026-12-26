@@ -1,6 +1,6 @@
 [package]
 name = "tshot"
-version = "1.2.0"
+version = "0.0.0" # số thật lấy từ mac/Resources/Info.plist, xem build.rs
 edition = "2021"
 license = "GPL-3.0-only"
 publish = false

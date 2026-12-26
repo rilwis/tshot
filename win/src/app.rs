@@ -18,6 +18,7 @@ use windows_sys::Win32::System::Ole::OleInitialize;
 use windows_sys::Win32::System::Registry::*;
 use windows_sys::Win32::System::SystemInformation::{GetLocalTime, GetTickCount64};
 use windows_sys::Win32::System::Threading::{CreateMutexW, CreateThread, GetCurrentThreadId, WaitForSingleObject, INFINITE};
+use windows_sys::Win32::UI::Controls::*;
 use windows_sys::Win32::UI::HiDpi::*;
 use windows_sys::Win32::UI::Input::KeyboardAndMouse::*;
 use windows_sys::Win32::UI::Shell::*;
@@ -242,17 +243,37 @@ unsafe extern "system" fn about(_: *mut c_void) -> u32 {
     let mut now: SYSTEMTIME = zeroed();
     GetLocalTime(&mut now);
     let mut text = Vec::new();
-    push(&mut text, concat!("TShot ", env!("CARGO_PKG_VERSION"), "\n\nCopyright © "));
+    push(&mut text, "Copyright © ");
     push_number(&mut text, now.wYear as u32, 4);
-    push(&mut text, " Tran Ngoc Tuan Anh\nrilwis.com\0");
-    let mut box_: MSGBOXPARAMSW = zeroed();
-    box_.cbSize = size_of::<MSGBOXPARAMSW>() as u32;
-    box_.hInstance = instance();
-    box_.lpszText = text.as_ptr();
-    box_.lpszCaption = title;
-    box_.dwStyle = MB_OK | MB_USERICON | MB_SETFOREGROUND;
-    box_.lpszIcon = 1 as PCWSTR; // icon.res
-    MessageBoxIndirectW(&box_);
+    push(&mut text, " Tran Ngoc Tuan Anh\n<a>rilwis.com</a>\0");
+    // Giấy phép BSD yêu cầu kèm theo bản phân phối.
+    let mut license = Vec::new();
+    push(&mut license, concat!("TShot uses libwebp.\n\n", include_str!("../vendor/libwebp/COPYING"), "\0"));
+    let mut version = Vec::new();
+    push(&mut version, concat!("TShot ", env!("APP_VERSION"), "\0"));
+    let mut dialog: TASKDIALOGCONFIG = zeroed();
+    dialog.cbSize = size_of::<TASKDIALOGCONFIG>() as u32;
+    dialog.hInstance = instance();
+    dialog.dwFlags = TDF_ENABLE_HYPERLINKS | TDF_ALLOW_DIALOG_CANCELLATION | TDF_SIZE_TO_CONTENT;
+    dialog.dwCommonButtons = TDCBF_OK_BUTTON;
+    dialog.pszWindowTitle = title;
+    dialog.Anonymous1.pszMainIcon = 1 as PCWSTR; // icon.res
+    dialog.pszMainInstruction = version.as_ptr();
+    dialog.pszContent = text.as_ptr();
+    dialog.pszExpandedInformation = license.as_ptr();
+    dialog.pszExpandedControlText = w!("Hide licenses");
+    dialog.pszCollapsedControlText = w!("Show licenses");
+    dialog.pfCallback = Some(about_event);
+    TaskDialogIndirect(&dialog, null_mut(), null_mut(), null_mut());
+    0
+}
+
+unsafe extern "system" fn about_event(window: HWND, event: u32, _: WPARAM, _: LPARAM, _: isize) -> i32 {
+    match event as i32 {
+        TDN_CREATED => { SetForegroundWindow(window); }
+        TDN_HYPERLINK_CLICKED => { ShellExecuteW(window, null(), w!("https://rilwis.com"), null(), null(), SW_SHOWNORMAL); }
+        _ => {}
+    }
     0
 }
 

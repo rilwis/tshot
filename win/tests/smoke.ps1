@@ -195,11 +195,15 @@ Wait-UI 1000; $after = [Native]::GetGuiResources($app.Handle, 0)
 Check ($after -le $before + 2) "không rò rỉ GDI ($before → $after)"
 Check (-not $app.HasExited) 'vẫn chạy'
 $form.TopMost = $false
+$info = $app.MainModule.FileVersionInfo
+Check ($info.ProductName -eq 'TShot' -and $info.ProductVersion -match '^\d+\.\d+\.\d+$' -and $info.LegalCopyright -like '*Tran Ngoc Tuan Anh*') "thông tin phiên bản: $($info.ProductName) $($info.ProductVersion), $($info.LegalCopyright)"
 [Native]::PostMessage([Native]::FindWindow('TShot', 'TShot'), 0x111, [IntPtr]4, [IntPtr]::Zero) | Out-Null # About TShot
 Wait-UI 700
 Check ([Native]::FindWindow('#32770', 'About TShot') -ne [IntPtr]::Zero) 'mở About'
 Shoot '10-about.png'
-Key $ENTER 400
+Key 0x09 200; Key 0x20 700 # Tab tới "Show licenses", Space
+Shoot '11-licenses.png'
+Key 0x1B 400
 Check ([Native]::FindWindow('#32770', 'About TShot') -eq [IntPtr]::Zero) 'đóng About'
 [Native]::PostMessage([Native]::FindWindow('TShot', 'TShot'), 0x111, [IntPtr]3, [IntPtr]::Zero) | Out-Null # Quit TShot
 Check ($app.WaitForExit(5000)) 'thoát từ menu'

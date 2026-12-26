@@ -2,7 +2,7 @@
 # ./build.sh          build ra ../dist/TShot.app
 # ./build.sh install  build rồi cài vào /Applications và mở
 # ./build.sh test     chạy test giao diện, không cần quyền ghi màn hình
-# ./build.sh package  đóng gói ../dist/TShot.app đã build thành .build/TShot.dmg, dùng để tải và để tự cập nhật.
+# ./build.sh dmg      build rồi đóng gói thành .build/TShot.dmg, dùng để tải và để tự cập nhật.
 #                     .build/TShot.zip chỉ dành cho bản 1.1.0 và 1.2.0 tự cập nhật; bỏ khi ít người còn dùng.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -36,19 +36,6 @@ if [ "${1:-}" = test ]; then
 fi
 
 APP=../dist/TShot.app
-if [ "${1:-}" = package ]; then
-    codesign --verify --strict "$APP"
-    rm -rf .build/dmg .build/TShot.dmg .build/TShot.zip
-    ditto -c -k --norsrc --keepParent "$APP" .build/TShot.zip
-    mkdir .build/dmg
-    cp -R "$APP" .build/dmg/
-    ln -s /Applications .build/dmg/Applications
-    # ULMO (LZMA) nhỏ nhất, cần macOS 10.15 trở lên. Với APFS, tạo thẳng ULMO thì file nặng gần gấp đôi.
-    hdiutil create -quiet -srcfolder .build/dmg -volname TShot -fs HFS+ -format ULMO .build/TShot.dmg
-    rm -rf .build/dmg
-    ls -l .build/TShot.dmg .build/TShot.zip
-    exit
-fi
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 compile "$APP/Contents/MacOS/TShot" Sources/main.swift
@@ -83,6 +70,19 @@ codesign --force --sign "$HASH" --keychain "$KC" "$APP"
 security list-keychains -d user -s "${OLD[@]}"
 trap - EXIT
 du -sh "$APP"
+
+if [ "${1:-}" = dmg ]; then
+    codesign --verify --strict "$APP"
+    rm -rf .build/dmg .build/TShot.dmg .build/TShot.zip
+    ditto -c -k --norsrc --keepParent "$APP" .build/TShot.zip
+    mkdir .build/dmg
+    cp -R "$APP" .build/dmg/
+    ln -s /Applications .build/dmg/Applications
+    # ULMO (LZMA) nhỏ nhất, cần macOS 10.15 trở lên. Với APFS, tạo thẳng ULMO thì file nặng gần gấp đôi.
+    hdiutil create -quiet -srcfolder .build/dmg -volname TShot -fs HFS+ -format ULMO .build/TShot.dmg
+    rm -rf .build/dmg
+    ls -l .build/TShot.dmg .build/TShot.zip
+fi
 
 if [ "${1:-}" = install ]; then
     pkill -x TShot && sleep 1 || true

@@ -1,9 +1,9 @@
 name: Windows
 on:
   push:
-    paths: ["win/**", "shared/webp.*", ".github/workflows/windows.yml"]
+    paths: ["win/**", "shared/webp.*", mac/Resources/Info.plist, ".github/workflows/windows.yml"]
   pull_request:
-    paths: ["win/**", "shared/webp.*", ".github/workflows/windows.yml"]
+    paths: ["win/**", "shared/webp.*", mac/Resources/Info.plist, ".github/workflows/windows.yml"]
 permissions:
   contents: read
 jobs:
@@ -19,16 +19,18 @@ jobs:
       - run: ./build.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: tshot
+          name: TShot
           path: dist/TShot.exe
       # Bản cũ và bản mới để thử tự cập nhật, ký bằng khóa tạo riêng cho lần chạy này.
       - run: |
-          ./build.sh key
+          openssl ecparam -name prime256v1 -genkey -noout -out key.pem
+          openssl ec -in key.pem -pubout -outform DER | tail -c 64 > key.bin
+          export APP_UPDATE_KEY=$PWD/key.bin
           ./build.sh
           mkdir ../update
           mv ../dist/TShot.exe ../update/old.exe
-          perl -0pi -e 's/(name = "tshot"\nversion = ")[^"]+/${1}9.0.0/' Cargo.toml Cargo.lock
-          ./build.sh release
+          APP_VERSION=9.0.0 ./build.sh
+          ./sign.sh 9.0.0 ../dist/TShot.exe key.pem
           mv ../dist/TShot.exe ../update/
       - uses: actions/upload-artifact@v4
         with:
@@ -41,7 +43,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: tshot
+          name: TShot
       - run: powershell -STA -ExecutionPolicy Bypass -File win/tests/smoke.ps1 "$PWD\TShot.exe" "$PWD\shots"
       - uses: actions/upload-artifact@v4
         if: always()
