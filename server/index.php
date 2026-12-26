@@ -158,6 +158,8 @@ if (PHP_SAPI === 'cli') {
     manage($argv);
     exit;
 }
+// Đứng trước phần nhận ảnh: giới hạn tần suất trên Cloudflare chỉ tính đường dẫn /.
+if (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) !== '/') reply(404, 'This image does not exist or has expired.');
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     try {
         upload();
@@ -166,7 +168,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         reply(500, 'The server could not store the image.');
     }
 }
-if (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) !== '/') reply(404, 'This image does not exist or has expired.');
 ?>
 <!DOCTYPE html>
 <html lang="en">
