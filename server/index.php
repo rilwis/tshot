@@ -11,8 +11,8 @@
  */
 declare(strict_types=1);
 
-const SITE = 'https://tshot.invalid'; // đổi cùng lúc với mac/Sources/Upload.swift và win/src/upload.rs
-const EMAIL = 'abuse@tshot.invalid';
+const SITE = 'https://tshot.link'; // đổi cùng lúc với mac/Sources/Upload.swift và win/src/upload.rs
+const EMAIL = 'abuse@tshot.link';
 const IP_FROM = 'REMOTE_ADDR';        // nếu dùng proxy của Cloudflare: HTTP_CF_CONNECTING_IP
 const KEEP = 7 * 86400;
 const MAX_FILE = 10 << 20;

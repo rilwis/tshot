@@ -8,7 +8,7 @@ use windows_sys::core::w;
 use windows_sys::Win32::Networking::WinHttp::*;
 
 /// Đổi cùng lúc với server/index.php và mac/Sources/Upload.swift. Phải có dấu / ở cuối.
-pub const SERVER: &str = "https://tshot.invalid/";
+pub const SERVER: &str = "https://tshot.link/";
 
 struct Handle(*mut c_void);
 

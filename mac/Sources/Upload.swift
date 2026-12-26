@@ -3,7 +3,7 @@ import AppKit
 /// Gửi ảnh tới server/index.php và nhận về link.
 enum Upload {
     /// Đổi cùng lúc với server/index.php và win/src/upload.rs. Dùng host riêng: defaults write com.rilwis.tshot server https://…
-    static var server = UserDefaults.standard.string(forKey: "server").flatMap(URL.init) ?? URL(string: "https://tshot.invalid/")!
+    static var server = UserDefaults.standard.string(forKey: "server").flatMap(URL.init) ?? URL(string: "https://tshot.link/")!
     /// Số ảnh đang gửi, chỉ dùng ở luồng chính.
     private(set) static var pending = 0
 

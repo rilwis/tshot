@@ -153,7 +153,7 @@ if let php = ["/opt/homebrew/bin/php", "/usr/local/bin/php"].first(where: FileMa
     try? FileManager.default.removeItem(at: www.deletingLastPathComponent())
     try! FileManager.default.createDirectory(at: www, withIntermediateDirectories: true)
     let script = try! String(contentsOfFile: "../server/index.php", encoding: .utf8)
-    try! script.replacingOccurrences(of: "https://tshot.invalid", with: "http://127.0.0.1:8098")
+    try! script.replacingOccurrences(of: "https://tshot.link", with: "http://127.0.0.1:8098")
         .write(to: www.appendingPathComponent("index.php"), atomically: true, encoding: .utf8)
     let web = Process()
     web.executableURL = URL(fileURLWithPath: php)
