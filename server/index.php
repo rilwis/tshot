@@ -18,6 +18,7 @@ const MAX_FILE = 10 << 20;
 const MAX_TOTAL = 5 << 30;
 const PER_HOUR = 30;
 const PER_DAY = 100;
+const BYTES_PER_DAY = 100 << 20; // để một người không làm đầy được MAX_TOTAL
 const DATA = __DIR__ . '/../tshot.sqlite';
 const IMAGES = __DIR__ . '/i';
 // https://www.cloudflare.com/ips
@@ -77,6 +78,19 @@ function ip(): string
     return strlen($raw) === 16 ? inet_ntop(substr($raw, 0, 8) . str_repeat("\0", 8)) : inet_ntop($raw);
 }
 
+/** Ảnh phải kết thúc đúng ở cuối file, để không ai nối thêm file khác vào sau ảnh rồi dùng host làm chỗ chứa. */
+function is_whole(string $data, int $type): bool
+{
+    $size = strlen($data);
+    if ($type === IMAGETYPE_JPEG) return str_ends_with($data, "\xff\xd9");
+    if ($type === IMAGETYPE_WEBP) return unpack('V', $data, 4)[1] + 8 === $size;
+    for ($at = 8; $at + 12 <= $size; $at += $length + 12) {
+        $length = unpack('N', $data, $at)[1];
+        if (substr($data, $at + 4, 4) === 'IEND') return $at + $length + 12 === $size;
+    }
+    return false;
+}
+
 function upload(): never
 {
     // Trang web khác không thể mượn trình duyệt của khách để gửi ảnh: kiểu image/* bị CORS chặn.
@@ -84,7 +98,9 @@ function upload(): never
     if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > MAX_FILE) reply(413, 'The image is larger than 10 MB.');
     $data = file_get_contents('php://input', length: MAX_FILE + 1);
     if (strlen($data) > MAX_FILE) reply(413, 'The image is larger than 10 MB.');
-    $type = TYPES[@getimagesizefromstring($data)[2] ?? 0] ?? reply(415, 'Only PNG, JPEG and WebP images are accepted.');
+    $format = @getimagesizefromstring($data)[2] ?? 0;
+    $type = TYPES[$format] ?? reply(415, 'Only PNG, JPEG and WebP images are accepted.');
+    if (!is_whole($data, $format)) reply(415, 'The image is damaged.');
 
     $ip = ip();
     $now = time();
@@ -92,7 +108,8 @@ function upload(): never
     $db->exec('BEGIN IMMEDIATE'); // hai ảnh gửi cùng lúc không cùng lọt qua giới hạn
     if (value($db, 'SELECT COUNT(*) FROM banned WHERE ip = ?', [$ip])) reply(403, 'Uploads from your network are blocked.');
     if (value($db, 'SELECT COUNT(*) FROM uploads WHERE ip = ? AND at > ?', [$ip, $now - 3600]) >= PER_HOUR
-        || value($db, 'SELECT COUNT(*) FROM uploads WHERE ip = ? AND at > ?', [$ip, $now - 86400]) >= PER_DAY) {
+        || value($db, 'SELECT COUNT(*) FROM uploads WHERE ip = ? AND at > ?', [$ip, $now - 86400]) >= PER_DAY
+        || value($db, 'SELECT SUM(size) FROM uploads WHERE ip = ? AND at > ?', [$ip, $now - 86400]) + strlen($data) > BYTES_PER_DAY) {
         reply(429, 'Too many uploads. Try again later.');
     }
     if (value($db, 'SELECT SUM(size) FROM uploads') + strlen($data) > MAX_TOTAL) reply(507, 'The server is full. Try again later.');
@@ -121,11 +138,15 @@ function manage(array $args): void
         if ($ip === false) exit("Không có ảnh $name\n");
         $db->prepare('INSERT OR IGNORE INTO banned VALUES (?)')->execute([$ip]);
         $names = [$name];
-        echo "Đã xóa $name và chặn $ip\n";
+        echo "Đã xóa $name và chặn $ip\nCloudflare còn giữ bản sao: vào Caching > Purge Cache > Custom, xóa " . SITE . "/i/$name\n";
     } else {
         $query = $db->prepare('SELECT name FROM uploads WHERE at <= ?');
         $query->execute([time() - KEEP]);
         $names = $query->fetchAll(PDO::FETCH_COLUMN);
+        // Ảnh đã ghi ra đĩa nhưng chưa kịp vào cơ sở dữ liệu, ví dụ vì đĩa đầy.
+        foreach (glob(IMAGES . '/*.*') as $file) {
+            if (filemtime($file) <= time() - KEEP - 3600) unlink($file);
+        }
     }
     foreach ($names as $name) {
         $file = IMAGES . "/$name";
