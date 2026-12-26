@@ -1,0 +1,134 @@
+<?php
+/*
+ * Nhận ảnh từ TShot, trả về link, xóa sau 7 ngày. Cần PHP 8 có pdo_sqlite.
+ *
+ * Cài đặt:
+ *   1. Chép index.php, .htaccess và .user.ini vào thư mục gốc của tên miền. PHP phải ghi được vào thư mục đó
+ *      và vào thư mục cha của nó (nơi đặt tshot.sqlite, để web không đọc được).
+ *   2. Đặt cron chạy mỗi giờ:  0 * * * * php /đường/dẫn/tới/index.php
+ *
+ * Gỡ một ảnh bị báo cáo và chặn IP đã gửi nó:  php index.php ban k7Qm2xVb9RtL4w.webp
+ */
+declare(strict_types=1);
+
+const SITE = 'https://tshot.invalid'; // đổi cùng lúc với mac/Sources/Upload.swift và win/src/upload.rs
+const EMAIL = 'abuse@tshot.invalid';
+const IP_FROM = 'REMOTE_ADDR';        // nếu dùng proxy của Cloudflare: HTTP_CF_CONNECTING_IP
+const KEEP = 7 * 86400;
+const MAX_FILE = 10 << 20;
+const MAX_TOTAL = 5 << 30;
+const PER_HOUR = 30;
+const PER_DAY = 100;
+const DATA = __DIR__ . '/../tshot.sqlite';
+const TYPES = [IMAGETYPE_PNG => 'png', IMAGETYPE_JPEG => 'jpg', IMAGETYPE_WEBP => 'webp'];
+
+function db(): PDO
+{
+    $db = new PDO('sqlite:' . DATA, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_TIMEOUT => 10]);
+    $db->exec('CREATE TABLE IF NOT EXISTS uploads (name TEXT PRIMARY KEY, ip TEXT, at INTEGER, size INTEGER);
+               CREATE INDEX IF NOT EXISTS by_ip ON uploads (ip, at);
+               CREATE TABLE IF NOT EXISTS banned (ip TEXT PRIMARY KEY)');
+    return $db;
+}
+
+function value(PDO $db, string $sql, array $args = []): int
+{
+    $query = $db->prepare($sql);
+    $query->execute($args);
+    return (int) $query->fetchColumn();
+}
+
+function reply(int $status, string $text): never
+{
+    http_response_code($status);
+    header('Content-Type: text/plain; charset=utf-8');
+    exit($text);
+}
+
+/** Một nhà mạng cấp cả dải /64 cho mỗi khách IPv6, nên tính cả dải là một. */
+function ip(): string
+{
+    $raw = inet_pton($_SERVER[IP_FROM] ?? '') ?: reply(400, 'Unknown address.');
+    return strlen($raw) === 16 ? inet_ntop(substr($raw, 0, 8) . str_repeat("\0", 8)) : inet_ntop($raw);
+}
+
+function upload(): never
+{
+    // Trang web khác không thể mượn trình duyệt của khách để gửi ảnh: kiểu image/* bị CORS chặn.
+    if (!str_starts_with($_SERVER['CONTENT_TYPE'] ?? '', 'image/')) reply(415, 'Only PNG, JPEG and WebP images are accepted.');
+    if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > MAX_FILE) reply(413, 'The image is larger than 10 MB.');
+    $data = file_get_contents('php://input', length: MAX_FILE + 1);
+    if (strlen($data) > MAX_FILE) reply(413, 'The image is larger than 10 MB.');
+    $type = TYPES[@getimagesizefromstring($data)[2] ?? 0] ?? reply(415, 'Only PNG, JPEG and WebP images are accepted.');
+
+    $ip = ip();
+    $now = time();
+    $db = db();
+    $db->exec('BEGIN IMMEDIATE'); // hai ảnh gửi cùng lúc không cùng lọt qua giới hạn
+    if (value($db, 'SELECT COUNT(*) FROM banned WHERE ip = ?', [$ip])) reply(403, 'Uploads from your network are blocked.');
+    if (value($db, 'SELECT COUNT(*) FROM uploads WHERE ip = ? AND at > ?', [$ip, $now - 3600]) >= PER_HOUR
+        || value($db, 'SELECT COUNT(*) FROM uploads WHERE ip = ? AND at > ?', [$ip, $now - 86400]) >= PER_DAY) {
+        reply(429, 'Too many uploads. Try again later.');
+    }
+    if (value($db, 'SELECT SUM(size) FROM uploads') + strlen($data) > MAX_TOTAL) reply(507, 'The server is full. Try again later.');
+
+    $letters = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    for ($name = ''; strlen($name) < 14;) $name .= $letters[random_int(0, strlen($letters) - 1)];
+    $name .= ".$type";
+    if (file_put_contents(__DIR__ . "/$name", $data) !== strlen($data)) {
+        @unlink(__DIR__ . "/$name");
+        reply(500, 'The server could not store the image.');
+    }
+    $db->prepare('INSERT INTO uploads VALUES (?, ?, ?, ?)')->execute([$name, $ip, $now, strlen($data)]);
+    $db->exec('COMMIT');
+    reply(201, SITE . "/$name");
+}
+
+/** Chạy từ cron hoặc dòng lệnh. */
+function manage(array $args): void
+{
+    $db = db();
+    if (($args[1] ?? '') === 'ban') {
+        $name = basename($args[2] ?? '');
+        $query = $db->prepare('SELECT ip FROM uploads WHERE name = ?');
+        $query->execute([$name]);
+        $ip = $query->fetchColumn();
+        if ($ip === false) exit("Không có ảnh $name\n");
+        $db->prepare('INSERT OR IGNORE INTO banned VALUES (?)')->execute([$ip]);
+        $names = [$name];
+        echo "Đã xóa $name và chặn $ip\n";
+    } else {
+        $query = $db->prepare('SELECT name FROM uploads WHERE at <= ?');
+        $query->execute([time() - KEEP]);
+        $names = $query->fetchAll(PDO::FETCH_COLUMN);
+    }
+    foreach ($names as $name) {
+        $file = __DIR__ . "/$name";
+        if (!is_file($file) || unlink($file)) $db->prepare('DELETE FROM uploads WHERE name = ?')->execute([$name]);
+    }
+}
+
+if (PHP_SAPI === 'cli') {
+    manage($argv);
+    exit;
+}
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    try {
+        upload();
+    } catch (Throwable $e) {
+        error_log((string) $e);
+        reply(500, 'The server could not store the image.');
+    }
+}
+if (parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) !== '/') reply(404, 'This image does not exist or has expired.');
+?>
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>TShot</title>
+<style>body { font: 17px/1.5 system-ui; max-width: 34em; margin: 15vh auto; padding: 0 1em }</style>
+<h1>TShot</h1>
+<p>Screenshots shared with <a href="https://github.com/rilwis/tshot">TShot</a>, a tiny screenshot tool for macOS and Windows. Anyone who has a link can see the image. Every image is deleted after 7 days.</p>
+<p>The sender's IP address is kept with the image to stop abuse, and is deleted with it, unless the address is blocked for abuse.</p>
+<p>To report an image, send its link to <a href="mailto:<?= EMAIL ?>"><?= EMAIL ?></a>.</p>

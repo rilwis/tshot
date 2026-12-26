@@ -8,11 +8,12 @@ A tiny screenshot tool for macOS and Windows. Press <kbd>⌘</kbd><kbd>⇧</kbd>
 
 ## Why TShot
 
-- **Really light.** The Mac app is about 450 KB and uses around 10 MB of memory while idle. The Windows app is a single file of about 310 KB. Each one is native: Swift and AppKit on the Mac, Rust and Win32 on Windows, with no Electron and no background services.
+- **Really light.** The Mac app is about 470 KB and uses around 10 MB of memory while idle. The Windows app is a single file of about 320 KB. Each one is native: Swift and AppKit on the Mac, Rust and Win32 on Windows, with no Electron and no background services.
 - **The shortcut you already know.** TShot takes over <kbd>⌘</kbd><kbd>⇧</kbd><kbd>4</kbd> on a Mac, or <kbd>Print Screen</kbd> on Windows, while it is running and gives it back when you quit. The other system shortcuts keep working as usual.
 - **Annotate in place.** The screen freezes and the tools appear next to your selection. There is no separate editor window to open, move or close.
 - **Copied before you ask.** The image is on the clipboard as soon as you release the mouse, ready to paste into Slack, a chat or a document.
 - **Small files.** On save, TShot compresses the image as PNG, JPEG, lossy WebP and lossless WebP, then keeps the smallest one.
+- **Share with a link.** Press <kbd>⌘</kbd><kbd>U</kbd> to upload the image and get a link on the clipboard. Anyone with the link can see the image, and it is deleted after 7 days.
 - **Sharp on any display.** Captures keep every pixel of a Retina or high-DPI display, both on the clipboard and in saved files.
 
 As an example of the file sizes, this is a 1440 × 960 test image with annotations:
@@ -37,7 +38,7 @@ You need macOS 15 or later on a Mac with Apple Silicon.
 
 TShot is now in your menu bar, ready to capture.
 
-The Mac app updates itself. It checks GitHub for a new version when it starts and then once a day. When there is one, TShot downloads it, checks its signature, then replaces itself and reopens while you are not capturing. If that fails, **Update to…** appears in the menu bar icon so you can try again. This is the only time it uses the network, and it never sends your captures anywhere.
+The Mac app updates itself. It checks GitHub for a new version when it starts and then once a day. When there is one, TShot downloads it, checks its signature, then replaces itself and reopens while you are not capturing. If that fails, **Update to…** appears in the menu bar icon so you can try again.
 
 Versions 1.0.0 and 1.0.1 can't update themselves. Quit TShot, download the new version and replace the app in **Applications**.
 
@@ -51,14 +52,14 @@ You need Windows 10 or later on a 64-bit Intel or AMD PC. The Windows app is new
 
 TShot is now in the notification area of the taskbar, ready to capture.
 
-The Windows app doesn't open at login or update itself yet. To update, quit TShot, download the new version and replace the file. It never uses the network.
+The Windows app doesn't open at login or update itself yet. To update, quit TShot, download the new version and replace the file.
 
 ## Use
 
 1. Press <kbd>⌘</kbd><kbd>⇧</kbd><kbd>4</kbd> (Mac) or <kbd>Print Screen</kbd> (Windows) and drag over an area. The image is copied when you release the mouse.
 2. Drag the edges or corners to resize the area. To move it, drag inside it with the Select tool.
 3. Add your annotations.
-4. Copy the result, save it, or press <kbd>Esc</kbd> to close without saving.
+4. Copy the result, save it, upload it, or press <kbd>Esc</kbd> to close without saving.
 
 If you switch to another app while annotating, TShot copies the annotated image and closes.
 
@@ -79,6 +80,7 @@ On Windows, use <kbd>Ctrl</kbd> instead of <kbd>⌘</kbd>, and <kbd>Shift</kbd> 
 | <kbd>⌘</kbd><kbd>Z</kbd> / <kbd>⌘</kbd><kbd>⇧</kbd><kbd>Z</kbd> | Undo / redo (also <kbd>Ctrl</kbd><kbd>Y</kbd> on Windows) |
 | <kbd>⌘</kbd><kbd>C</kbd> | Copy the image with annotations and close |
 | <kbd>⌘</kbd><kbd>S</kbd> | Save to a file and close |
+| <kbd>⌘</kbd><kbd>U</kbd> | Upload, copy the link and close |
 | <kbd>Esc</kbd> | Close |
 
 Files are saved to your Pictures folder with names like `2026-12-23 at 20.45.10.webp`. To change the folder, use the menu bar icon on a Mac, or right-click the taskbar icon on Windows. The Mac menu also has **Open at Login**.

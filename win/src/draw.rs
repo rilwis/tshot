@@ -355,9 +355,9 @@ impl Canvas {
                 self.fill(&self.label(&[b'1' as u16], 11.0 * k, c), PANEL);
             }
             6..=8 => self.fill(&Path::circle(c, [2.5, 4.0, 6.0][i - 6] * k), color),
-            // Hoàn tác, làm lại, đóng, lưu, copy: font icon có sẵn từ Windows 10.
+            // Hoàn tác, làm lại, đóng, lưu, upload, copy: font icon có sẵn từ Windows 10.
             _ => {
-                let glyph = [0xE7A7, 0xE7A6, 0xE711, 0xE74E, 0xE8C8][i - 9];
+                let glyph = [0xE7A7, 0xE7A6, 0xE711, 0xE74E, 0xE898, 0xE8C8][i - 9];
                 self.fill(&Path::centered(self.text_dc, &[glyph], 15.0 * k, w!("Segoe MDL2 Assets"), c), color);
             }
         }

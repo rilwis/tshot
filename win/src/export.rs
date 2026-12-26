@@ -1,6 +1,7 @@
 //! Đưa ảnh vào clipboard và lưu ra file.
 use crate::draw::GdiPlus;
 use crate::image::{dib, push, push_number};
+use crate::upload;
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::ffi::c_void;
@@ -13,7 +14,7 @@ use windows_sys::Win32::Storage::FileSystem::*;
 use windows_sys::Win32::System::Com::StructuredStorage::{CreateStreamOnHGlobal, GetHGlobalFromStream};
 use windows_sys::Win32::System::DataExchange::*;
 use windows_sys::Win32::System::Memory::*;
-use windows_sys::Win32::System::Ole::CF_DIB;
+use windows_sys::Win32::System::Ole::{CF_DIB, CF_UNICODETEXT, CLIPBOARD_FORMAT};
 use windows_sys::Win32::System::SystemInformation::GetLocalTime;
 use windows_sys::Win32::System::Threading::*;
 use windows_sys::Win32::UI::Shell::SHCreateDirectoryExW;
@@ -31,7 +32,15 @@ impl Image {
 }
 
 pub unsafe fn copy(image: &Image, owner: HWND) -> bool {
-    let data = dib(&image.pixels, image.w);
+    put(CF_DIB, &dib(&image.pixels, image.w), owner)
+}
+
+/// `text` có số 0 ở cuối.
+pub unsafe fn copy_text(text: &[u16], owner: HWND) -> bool {
+    put(CF_UNICODETEXT, core::slice::from_raw_parts(text.as_ptr() as *const u8, text.len() * 2), owner)
+}
+
+unsafe fn put(format: CLIPBOARD_FORMAT, data: &[u8], owner: HWND) -> bool {
     let memory = GlobalAlloc(GMEM_MOVEABLE, data.len());
     if memory.is_null() { return false }
     let to = GlobalLock(memory) as *mut u8;
@@ -42,7 +51,7 @@ pub unsafe fn copy(image: &Image, owner: HWND) -> bool {
         for _ in 0..20 {
             if OpenClipboard(owner) != 0 {
                 EmptyClipboard();
-                let ok = !SetClipboardData(CF_DIB as u32, memory).is_null();
+                let ok = !SetClipboardData(format as u32, memory).is_null();
                 CloseClipboard();
                 if ok { return true } // bộ nhớ giờ thuộc về Windows
                 break;
@@ -54,27 +63,37 @@ pub unsafe fn copy(image: &Image, owner: HWND) -> bool {
     false
 }
 
-// MARK: Lưu
+// MARK: Lưu và upload
 
 pub struct Job {
     pub image: Image,
     pub folder: Vec<u16>, // không có số 0 ở cuối
     pub window: HWND,
     pub message: u32,
-    /// Kết quả: đường dẫn (có số 0 ở cuối) và cỡ file; None nếu lỗi.
-    pub saved: Option<(Vec<u16>, u32)>,
+    /// Gửi lên địa chỉ này thay vì lưu file.
+    pub server: Option<Vec<u16>>,
+    /// Đường dẫn hoặc link, có số 0 ở cuối, và cỡ file. Nếu lỗi thì là lý do, để trống nếu không rõ.
+    pub result: Result<(Vec<u16>, u32), Vec<u16>>,
     name: Vec<u16>,
 }
 
-/// Nén và ghi file ở luồng khác. Xong thì gửi `message` tới `window`, LPARAM là `Box<Job>`. Trả về handle của luồng.
-pub unsafe fn save(image: Image, folder: Vec<u16>, window: HWND, message: u32) -> HANDLE {
-    let job = Box::new(Job { image, folder, window, message, saved: None, name: file_name() });
+/// Nén rồi ghi file hoặc upload ở luồng khác. Xong thì gửi `message` tới `window`, LPARAM là `Box<Job>`. Trả về handle của luồng.
+pub unsafe fn save(image: Image, folder: Vec<u16>, server: Option<Vec<u16>>, window: HWND, message: u32) -> HANDLE {
+    let job = Box::new(Job { image, folder, window, message, server, result: Err(Vec::new()), name: file_name() });
     CreateThread(null(), 0, Some(work), Box::into_raw(job) as *const c_void, 0, null_mut())
 }
 
 unsafe extern "system" fn work(job: *mut c_void) -> u32 {
     let mut job = Box::from_raw(job as *mut Job);
-    job.saved = smallest(&job.image).and_then(|(data, ext)| write(&job, &data, ext));
+    if let Some((data, ext)) = smallest(&job.image) {
+        job.result = match &job.server {
+            None => write(&job, &data, ext).ok_or(Vec::new()),
+            Some(server) => upload::send(&data, ext, server).map(|mut link| {
+                link.push(0);
+                (link, data.len() as u32)
+            }),
+        };
+    }
     let (window, message) = (job.window, job.message);
     PostMessageW(window, message, 0, Box::into_raw(job) as LPARAM);
     0

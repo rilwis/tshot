@@ -2,6 +2,7 @@
 use crate::export::{self, Image, Job};
 use crate::image::{push, push_bytes};
 use crate::overlay;
+use crate::upload::SERVER;
 use alloc::boxed::Box;
 use alloc::vec::Vec;
 use core::cell::Cell;
@@ -38,7 +39,7 @@ static WINDOW: Global<HWND> = Global(Cell::new(null_mut()));
 static TASKBAR_CREATED: Global<u32> = Global(Cell::new(0));
 /// Các luồng đang ghi file, để chờ trước khi thoát.
 static SAVING: Global<Vec<HANDLE>> = Global(Cell::new(Vec::new()));
-/// File vừa lưu, để mở khi bấm vào thông báo.
+/// File vừa lưu hoặc link vừa upload, để mở khi bấm vào thông báo.
 static LAST: Global<Vec<u16>> = Global(Cell::new(Vec::new()));
 
 pub unsafe fn run() {
@@ -93,7 +94,11 @@ unsafe extern "system" fn proc(window: HWND, message: u32, wp: WPARAM, lp: LPARA
         WM_COMMAND => match wp & 0xFFFF {
             CAPTURE => capture(),
             FOLDER => choose_folder(),
-            QUIT => { DestroyWindow(window); }
+            // Chờ ảnh đang ghi hoặc gửi. Tin báo kết quả đã nằm trước WM_CLOSE nên link vẫn kịp vào clipboard.
+            QUIT => {
+                for thread in SAVING.0.take() { WaitForSingleObject(thread, INFINITE); }
+                PostMessageW(window, WM_CLOSE, 0, 0);
+            }
             _ => {}
         },
         TRAY => match lp as u32 {
@@ -210,14 +215,31 @@ pub unsafe fn remember(tool: usize, size: usize) {
     write(KEY, w!("size"), size as u32);
 }
 
+/// Trống nếu chưa đặt.
+unsafe fn read_text(name: PCWSTR) -> [u16; MAX_PATH as usize] {
+    let mut text = [0u16; MAX_PATH as usize];
+    let mut size = size_of::<[u16; MAX_PATH as usize]>() as u32;
+    let status = RegGetValueW(HKEY_CURRENT_USER, KEY, name, RRF_RT_REG_SZ, null_mut(), text.as_mut_ptr() as *mut c_void, &mut size);
+    if status != 0 { text[0] = 0 }
+    text
+}
+
+fn trim(text: &[u16]) -> Vec<u16> {
+    text[..text.iter().position(|c| *c == 0).unwrap_or(text.len())].to_vec()
+}
+
+/// Địa chỉ nhận ảnh; muốn dùng host riêng thì đặt giá trị "server".
+unsafe fn server() -> Vec<u16> {
+    let mut server = trim(&read_text(w!("server")));
+    if server.is_empty() { push(&mut server, SERVER) }
+    server
+}
+
 /// Không có số 0 ở cuối.
 unsafe fn save_folder() -> Vec<u16> {
-    let mut path = [0u16; MAX_PATH as usize];
-    let mut size = size_of::<[u16; MAX_PATH as usize]>() as u32;
-    let status = RegGetValueW(HKEY_CURRENT_USER, KEY, w!("folder"), RRF_RT_REG_SZ, null_mut(), path.as_mut_ptr() as *mut c_void, &mut size);
-    if status != 0 || path[0] == 0 { SHGetFolderPathW(null_mut(), CSIDL_MYPICTURES as i32, null_mut(), 0, path.as_mut_ptr()); }
-    let length = path.iter().position(|c| *c == 0).unwrap_or(0);
-    path[..length].to_vec()
+    let mut path = read_text(w!("folder"));
+    if path[0] == 0 { SHGetFolderPathW(null_mut(), CSIDL_MYPICTURES as i32, null_mut(), 0, path.as_mut_ptr()); }
+    trim(&path)
 }
 
 unsafe fn choose_folder() {
@@ -235,10 +257,10 @@ unsafe fn choose_folder() {
     CoTaskMemFree(chosen as *const c_void);
 }
 
-// MARK: Lưu
+// MARK: Lưu và upload
 
-pub unsafe fn save(image: Image) {
-    let thread = export::save(image, save_folder(), WINDOW.0.get(), SAVED);
+pub unsafe fn save(image: Image, upload: bool) {
+    let thread = export::save(image, save_folder(), upload.then(|| server()), WINDOW.0.get(), SAVED);
     let mut saving = SAVING.0.take();
     saving.retain(|thread| {
         let done = WaitForSingleObject(*thread, 0) == WAIT_OBJECT_0;
@@ -250,28 +272,46 @@ pub unsafe fn save(image: Image) {
 }
 
 unsafe fn saved(job: Job) {
-    let Some((path, bytes)) = job.saved else {
-        export::copy(&job.image, WINDOW.0.get());
-        alert(w!("Couldn't save the file. The image was copied to the clipboard so you don't lose it."));
-        return;
+    let uploaded = job.server.is_some();
+    let (path, bytes) = match job.result {
+        Ok(result) => result,
+        Err(reason) => {
+            export::copy(&job.image, WINDOW.0.get());
+            let mut text = Vec::new();
+            push(&mut text, if uploaded { "Couldn't upload the image. " } else { "Couldn't save the file. " });
+            text.extend_from_slice(&reason);
+            push(&mut text, "\n\nThe image was copied to the clipboard so you don't lose it.\0");
+            alert(text.as_ptr());
+            return;
+        }
     };
     let mut data = tray_data();
     data.uFlags = NIF_INFO;
     data.dwInfoFlags = NIIF_NOSOUND;
     let mut title = Vec::new();
-    push(&mut title, "Saved · ");
-    push_bytes(&mut title, bytes);
+    if uploaded {
+        export::copy_text(&path, WINDOW.0.get());
+        push(&mut title, "Link copied");
+    } else {
+        push(&mut title, "Saved · ");
+        push_bytes(&mut title, bytes);
+    }
     fill(&mut data.szInfoTitle, &title);
-    let name = path.iter().rposition(|c| *c == b'\\' as u16).map_or(0, |i| i + 1);
+    let name = path.iter().rposition(|c| *c == b'\\' as u16).map_or(0, |i| i + 1); // link không có dấu này nên hiện cả
     fill(&mut data.szInfo, &path[name..]);
     Shell_NotifyIconW(NIM_MODIFY, &data);
     LAST.0.set(path);
 }
 
-/// Mở thư mục và chọn sẵn file vừa lưu.
+/// Mở link, hoặc mở thư mục và chọn sẵn file vừa lưu.
 unsafe fn reveal() {
     let path = LAST.0.take();
     if path.is_empty() { return }
+    if path.starts_with(&server()) {
+        ShellExecuteW(null_mut(), null(), path.as_ptr(), null(), null(), SW_SHOWNORMAL);
+        LAST.0.set(path);
+        return;
+    }
     let mut arguments = Vec::new();
     push(&mut arguments, "/select,\"");
     arguments.extend_from_slice(&path[..path.len() - 1]);

@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var isUpdating = false
     private var session: Session?
     private var isCapturing = false
+    private var isQuitting = false
     private var signals: [DispatchSourceSignal] = []
 
     private var folder: URL {
@@ -53,6 +54,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         updater.start { [weak self] in self?.update { _ in } }
     }
 
+    /// Chờ ảnh đang gửi, để người dùng không mất cả ảnh lẫn link.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        isQuitting = Upload.pending > 0
+        return isQuitting ? .terminateLater : .terminateNow
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         HotKey.restore()
         Export.flush()
@@ -79,7 +86,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         isUpdating = true
         Task { @MainActor in
             do {
-                try await updater.install(isIdle: { session == nil && !isCapturing && NSApp.modalWindow == nil })
+                try await updater.install(isIdle: { session == nil && !isCapturing && NSApp.modalWindow == nil && Upload.pending == 0 })
             } catch {
                 isUpdating = false
                 onError(error)
@@ -97,6 +104,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 let shots = try await Capture.allScreens()
                 guard !shots.isEmpty else { throw CocoaError(.featureUnsupported) }
                 session = Session(shots: shots, onSave: { [weak self] in self?.save($0, $1) },
+                                  onUpload: { [weak self] in self?.upload($0, $1) },
                                   onEnd: { [weak self] in self?.session = nil })
             } catch {
                 alert("Couldn’t capture the screen", error.localizedDescription)
@@ -116,6 +124,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 Export.copy(image, scale: scale)
                 self?.alert("Couldn’t save the file", "\(error.localizedDescription)\n\nThe image was copied to the clipboard so you don’t lose it.")
             }
+        }
+    }
+
+    private func upload(_ image: CGImage, _ scale: CGFloat) {
+        Upload.send(image, scale: scale) { [weak self] result in
+            switch result {
+            case .success(let link):
+                Export.copy(link.absoluteString)
+                Toast.show("Link copied", link.absoluteString) { NSWorkspace.shared.open(link) }
+            case .failure(let error):
+                Export.copy(image, scale: scale)
+                self?.alert("Couldn’t upload the image", "\(error.localizedDescription)\n\nThe image was copied to the clipboard so you don’t lose it.")
+            }
+            if self?.isQuitting == true, Upload.pending == 0 { NSApp.reply(toApplicationShouldTerminate: true) }
         }
     }
 

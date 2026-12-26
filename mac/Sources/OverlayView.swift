@@ -58,6 +58,7 @@ final class OverlayView: NSView, NSTextViewDelegate {
         case .redo: step(from: \.redoStack, to: \.undoStack)
         case .copy: session?.copyAndClose()
         case .save: session?.saveAndClose()
+        case .upload: session?.uploadAndClose()
         case .close: session?.close()
         }
     }
@@ -140,6 +141,7 @@ final class OverlayView: NSView, NSTextViewDelegate {
         switch (key, flags) {
         case ("c", .command): run(.copy)
         case ("s", .command): run(.save)
+        case ("u", .command): run(.upload)
         case ("z", _) where editor != nil:
             flags.contains(.shift) ? editor?.undoManager?.redo() : editor?.undoManager?.undo()
         case ("z", .command): run(.undo)

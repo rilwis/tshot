@@ -270,17 +270,18 @@ pub const UNDO: usize = 9;
 pub const REDO: usize = 10;
 pub const CLOSE: usize = 11;
 pub const SAVE: usize = 12;
-pub const COPY: usize = 13;
-pub const BUTTONS: usize = 14;
+pub const UPLOAD: usize = 13;
+pub const COPY: usize = 14;
+pub const BUTTONS: usize = 15;
 pub const TIPS: [&str; BUTTONS] = [
     "Select (V)", "Arrow (A)", "Text (T)", "Rectangle (R)", "Pixelate (B)", "Number (N)", "Size S (1)", "Size M (2)", "Size L (3)",
-    "Undo (Ctrl+Z)", "Redo (Ctrl+Shift+Z)", "Close (Esc)", "Save (Ctrl+S)", "Copy (Ctrl+C)",
+    "Undo (Ctrl+Z)", "Redo (Ctrl+Shift+Z)", "Close (Esc)", "Save (Ctrl+S)", "Upload and copy link (Ctrl+U)", "Copy (Ctrl+C)",
 ];
 
 /// Khung thanh công cụ: dưới vùng chọn, không đủ chỗ thì ở trên, rồi mới nằm trong. `screen` là màn hình chứa vùng chọn.
 pub fn toolbar(region: Rect, screen: Rect, scale: f32) -> Rect {
     let px = |v: f32| round(v * scale);
-    let (w, h, gap, margin) = (px(483.0), px(40.0), px(10.0), px(6.0));
+    let (w, h, gap, margin) = (px(515.0), px(40.0), px(10.0), px(6.0));
     let mut y = region.bottom() + gap;
     if y + h > screen.bottom() - margin { y = region.y - h - gap }
     if y < screen.y + margin { y = region.bottom().min(screen.bottom()) - h - gap }

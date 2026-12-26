@@ -16,6 +16,13 @@ enum Export {
         if wait { clipboard.sync(execute: work) } else { clipboard.async(execute: work) }
     }
 
+    static func copy(_ text: String) {
+        clipboard.async {
+            board.clearContents()
+            board.setString(text, forType: .string)
+        }
+    }
+
     static func save(_ image: CGImage, scale: CGFloat, to folder: URL,
                      done: @escaping (Result<(url: URL, bytes: Int), Error>) -> Void) {
         let name = fileName()

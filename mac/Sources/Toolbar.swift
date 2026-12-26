@@ -1,6 +1,6 @@
 import AppKit
 
-enum Command { case undo, redo, copy, save, close }
+enum Command { case undo, redo, copy, save, upload, close }
 
 final class Toolbar: NSView {
     private var tools: [IconButton] = []
@@ -32,6 +32,7 @@ final class Toolbar: NSView {
         let actions = [
             IconButton(symbol: "xmark", tip: "Close (Esc)") { onCommand(.close) },
             IconButton(symbol: "square.and.arrow.down", tip: "Save (⌘S)") { onCommand(.save) },
+            IconButton(symbol: "square.and.arrow.up", tip: "Upload and copy link (⌘U)") { onCommand(.upload) },
             IconButton(symbol: "doc.on.doc", tip: "Copy (⌘C)") { onCommand(.copy) },
         ]
 

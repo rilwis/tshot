@@ -151,10 +151,38 @@ if ($files) {
     Check ($files[0].Extension -ne '.webp' -or ($head.StartsWith('RIFF') -and $head.EndsWith('WEBP'))) 'file đúng định dạng'
 }
 
+# Upload tới một server giả: lần đầu nhận, lần sau từ chối.
+$url = 'http://127.0.0.1:8123/'
+$job = Start-Job -ArgumentList $url, (Join-Path $Out 'uploaded.bin') -ScriptBlock {
+    param($url, $file)
+    $web = New-Object Net.HttpListener; $web.Prefixes.Add($url); $web.Start(); 'ready'
+    foreach ($answer in @(201, "$($url)abc.webp"), @(429, 'Too many uploads. Try again later.')) {
+        $c = $web.GetContext(); $to = [IO.File]::Create($file); $c.Request.InputStream.CopyTo($to); $to.Close()
+        "$($c.Request.HttpMethod) $($c.Request.ContentType) $((Get-Item $file).Length)"
+        $c.Response.StatusCode = $answer[0]; $c.Response.ContentType = 'text/plain'
+        $bytes = [Text.Encoding]::ASCII.GetBytes($answer[1]); $c.Response.OutputStream.Write($bytes, 0, $bytes.Length); $c.Response.Close()
+    }
+}
+foreach ($i in 1..100) { if (Receive-Job $job -Keep) { break }; Wait-UI 200 }
+Set-ItemProperty 'HKCU:\Software\TShot' server $url
+Key $PRINT 700; Drag 100 100 499 399; Key @($CTRL, 0x55) 3000
+Check (-not (Overlay)) 'Ctrl+U đóng lớp phủ'
+Shoot '8-uploaded.png'
+Check ([Windows.Forms.Clipboard]::GetText() -eq "$($url)abc.webp") "copy link ($([Windows.Forms.Clipboard]::GetText()))"
+Key $PRINT 700; Drag 100 100 499 399; Key @($CTRL, 0x55) 3000
+Shoot '9-refused.png'
+Check ([Native]::Windows($app.Id) -like '*#32770*') 'server từ chối thì báo lỗi'
+Key $ENTER 400
+Check ($null -ne [Windows.Forms.Clipboard]::GetImage()) 'server từ chối thì giữ ảnh trong clipboard'
+$got = @(Receive-Job $job); "      server nhận: $($got[1..2] -join ', ')"
+Check ($got[1] -match '^POST image/(png|jpg|webp) [1-9]') 'server nhận được ảnh'
+Remove-Job $job -Force
+Remove-ItemProperty 'HKCU:\Software\TShot' server
+
 # Thanh công cụ: nút Close là nút thứ 12, thanh nằm dưới vùng chọn, lề phải thẳng hàng.
 $scale = [Drawing.Graphics]::FromHwnd([IntPtr]::Zero).DpiX / 96
 Key $PRINT 700; Drag 100 100 699 399
-Click (700 - (483 - 5 - 32 * 11 - 27 - 15) * $scale) (400 + 30 * $scale)
+Click (700 - (515 - 5 - 32 * 11 - 27 - 15) * $scale) (400 + 30 * $scale)
 Check (-not (Overlay)) 'bấm nút Close'
 
 Key $PRINT 700; $opened = Overlay; Key $ESC 400

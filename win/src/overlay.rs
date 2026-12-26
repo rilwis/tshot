@@ -2,7 +2,7 @@
 use crate::annotation::{Tool, P, TOOLS, TOOL_KEYS};
 use crate::app;
 use crate::draw::{self, blurs, rect, Bitmap, Canvas, Caption, GdiPlus, Path, ACCENT, PANEL, WHITE};
-use crate::editor::{button, toolbar, Cursor, Editor, BUTTONS, CLOSE, COPY, REDO, SAVE, TIPS, UNDO};
+use crate::editor::{button, toolbar, Cursor, Editor, BUTTONS, CLOSE, COPY, REDO, SAVE, TIPS, UNDO, UPLOAD};
 use crate::export::{self, Image};
 use crate::image::{push, push_number, Rect};
 use alloc::boxed::Box;
@@ -38,7 +38,7 @@ struct State {
 }
 
 /// Việc cần làm sau một thông điệp.
-enum Flow { Stay, Default, Close, Copy, Save }
+enum Flow { Stay, Default, Close, Copy, Save, Upload }
 
 /// Trạng thái được lấy ra trong lúc xử lý, nên thông điệp Windows gửi lồng vào sẽ thấy None và đi đường mặc định.
 struct Slot(Cell<Option<Box<State>>>);
@@ -112,7 +112,7 @@ unsafe fn follow(mut state: Box<State>, flow: Flow) {
             return;
         }
         Flow::Close => None,
-        Flow::Copy | Flow::Save => {
+        Flow::Copy | Flow::Save | Flow::Upload => {
             state.end_typing();
             state.render()
         }
@@ -126,7 +126,11 @@ unsafe fn follow(mut state: Box<State>, flow: Flow) {
     DestroyWindow(state.window);
     drop(state);
     if !ok { app::alert(w!("Couldn't copy the image to the clipboard.")) }
-    if let (Flow::Save, Some(image)) = (flow, image) { app::save(image) }
+    match (flow, image) {
+        (Flow::Save, Some(image)) => app::save(image, false),
+        (Flow::Upload, Some(image)) => app::save(image, true),
+        _ => {}
+    }
 }
 
 unsafe fn is_down(key: VIRTUAL_KEY) -> bool {
@@ -197,6 +201,7 @@ impl State {
         match key {
             VK_C => self.run(COPY),
             VK_S => self.run(SAVE),
+            VK_U => self.run(UPLOAD),
             VK_Z if is_down(VK_SHIFT) => self.run(REDO),
             VK_Z => self.run(UNDO),
             VK_Y => self.run(REDO),
@@ -213,7 +218,7 @@ impl State {
             }
             VK_ESCAPE | VK_RETURN => self.end_typing(),
             VK_A if is_ctrl() => { SendMessageW(self.input, EM_SETSEL, 0, -1); }
-            VK_C | VK_S if is_ctrl() => return self.shortcut(key),
+            VK_C | VK_S | VK_U if is_ctrl() => return self.shortcut(key),
             _ => return Flow::Default,
         }
         self.refresh();
@@ -233,6 +238,7 @@ impl State {
             CLOSE => return Flow::Close,
             _ if self.ed.region.is_none() => {}
             SAVE => return Flow::Save,
+            UPLOAD => return Flow::Upload,
             _ => return Flow::Copy,
         }
         self.refresh();

@@ -10,11 +10,14 @@ final class Session: NSObject, NSWindowDelegate {
     private var observers: [NSObjectProtocol] = []
     private var isOpen = true
     private let onSave: (CGImage, CGFloat) -> Void
+    private let onUpload: (CGImage, CGFloat) -> Void
     private let onEnd: () -> Void
     private(set) weak var active: OverlayView?
 
-    init(shots: [Shot], onSave: @escaping (CGImage, CGFloat) -> Void, onEnd: @escaping () -> Void) {
+    init(shots: [Shot], onSave: @escaping (CGImage, CGFloat) -> Void,
+         onUpload: @escaping (CGImage, CGFloat) -> Void, onEnd: @escaping () -> Void) {
         self.onSave = onSave
+        self.onUpload = onUpload
         self.onEnd = onEnd
         super.init()
         for shot in shots {
@@ -67,11 +70,14 @@ final class Session: NSObject, NSWindowDelegate {
         Export.copy(image, scale: scale, wait: true)
     }
 
-    func saveAndClose() {
+    func saveAndClose() { finish(onSave) }
+    func uploadAndClose() { finish(onUpload) }
+
+    private func finish(_ action: (CGImage, CGFloat) -> Void) {
         guard let view = active, let image = view.render() else { return }
         let scale = view.scale
         close()
-        onSave(image, scale)
+        action(image, scale)
     }
 
     func close() {

@@ -21,6 +21,8 @@ mod export;
 mod overlay;
 #[cfg(windows)]
 mod runtime;
+#[cfg(windows)]
+mod upload;
 
 #[cfg(not(windows))]
 fn main() {}

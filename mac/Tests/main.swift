@@ -137,6 +137,38 @@ let limit = Date() + 20
 while saved.count < 2, Date() < limit { RunLoop.main.run(until: Date() + 0.05) }
 print("     ", saved.map(\.lastPathComponent))
 check(Set(saved).count == 2 && saved.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }, "lưu file, trùng tên thì không ghi đè")
+
+// Upload tới server/index.php thật, chạy bằng PHP trên máy này.
+func upload() -> Result<URL, Error>? {
+    var result: Result<URL, Error>?
+    Upload.send(final, scale: 2) { result = $0 }
+    let limit = Date() + 20
+    while result == nil, Date() < limit { RunLoop.main.run(until: Date() + 0.05) }
+    return result
+}
+Upload.server = URL(string: "http://127.0.0.1:8098/")!
+if case .failure = upload() { check(true, "không có server thì báo lỗi") } else { check(false, "không có server thì báo lỗi") }
+if let php = ["/opt/homebrew/bin/php", "/usr/local/bin/php"].first(where: FileManager.default.isExecutableFile) {
+    let www = URL(fileURLWithPath: out).appendingPathComponent("server/www")
+    try? FileManager.default.removeItem(at: www.deletingLastPathComponent())
+    try! FileManager.default.createDirectory(at: www, withIntermediateDirectories: true)
+    let script = try! String(contentsOfFile: "../server/index.php", encoding: .utf8)
+    try! script.replacingOccurrences(of: "https://tshot.invalid", with: "http://127.0.0.1:8098")
+        .write(to: www.appendingPathComponent("index.php"), atomically: true, encoding: .utf8)
+    let web = Process()
+    web.executableURL = URL(fileURLWithPath: php)
+    web.arguments = ["-d", "post_max_size=11M", "-S", "127.0.0.1:8098", "-t", www.path, www.path + "/index.php"]
+    web.standardError = FileHandle.nullDevice
+    try! web.run()
+    RunLoop.main.run(until: Date() + 1)
+    let answer = upload()
+    print("     ", answer.map { "\($0)" } ?? "hết giờ")
+    let link = try? answer?.get()
+    let stored = link.flatMap { try? Data(contentsOf: www.appendingPathComponent($0.lastPathComponent)) }
+    check(stored != nil && stored == Export.smallest(final, scale: 2)?.data, "upload và nhận link")
+    web.terminate()
+} else { print("      không có PHP, bỏ qua phần upload") }
+check(Upload.pending == 0, "không còn ảnh đang gửi")
 write(final, "3-xuat")
 for item in Export.candidates(final, scale: 2) {
     print("      \(item.ext): \(item.data.count / 1024) KB")
