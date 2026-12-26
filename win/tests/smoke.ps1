@@ -21,6 +21,7 @@ public static class Native {
     [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wp, IntPtr lp);
     [DllImport("user32.dll", SetLastError = true)] public static extern bool RegisterHotKey(IntPtr window, int id, uint modifiers, uint key);
     [DllImport("user32.dll")] public static extern bool UnregisterHotKey(IntPtr window, int id);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern uint PrivateExtractIcons(string file, int index, int w, int h, IntPtr[] icons, IntPtr ids, uint count, uint flags);
     static string Name(IntPtr window) { var name = new System.Text.StringBuilder(99); GetClassName(window, name, 99); return name.ToString(); }
     // Các cửa sổ đang hiện của app, và cửa sổ đang active.
     public static string Windows(uint app) {
@@ -32,7 +33,7 @@ public static class Native {
 '@
 [Native]::SetProcessDPIAware() | Out-Null
 $script:failed = 0
-function Check([bool]$ok, [string]$name) { if ($ok) { "ok    $name" } else { "FAIL  $name [$([Native]::Windows($app.Id))]"; $script:failed++ } }
+function Check([bool]$ok, [string]$name) { if ($ok) { "ok    $name" } else { "FAIL  $name [$(if ($app) { [Native]::Windows($app.Id) })]"; $script:failed++ } }
 function Wait-UI([int]$ms) { $end = (Get-Date).AddMilliseconds($ms); while ((Get-Date) -lt $end) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 15 } }
 function Key([byte[]]$keys, [int]$wait = 150) {
     foreach ($k in $keys) { [Native]::keybd_event($k, 0, 0, [UIntPtr]::Zero) }
@@ -75,6 +76,17 @@ Set-ItemProperty 'HKCU:\Software\TShot' folder $saved
 $form = New-Object Windows.Forms.Form -Property @{ FormBorderStyle = 'None'; StartPosition = 'Manual'; Location = '0,0'; Size = '800,600'; TopMost = $true; BackColor = 'White'; ShowInTaskbar = $false }
 $form.Controls.Add((New-Object Windows.Forms.Panel -Property @{ BackColor = 'Blue'; Location = '300,0'; Size = '500,600' }))
 $form.Show(); Wait-UI 500
+
+# Icon của file .exe, như File Explorer đọc: phải có ở mọi cỡ và có nền đỏ.
+foreach ($size in 16, 32, 48, 256) {
+    $icons = [IntPtr[]]::new(1); $n = [Native]::PrivateExtractIcons((Resolve-Path $Exe).Path, 0, $size, $size, $icons, [IntPtr]::Zero, 1, 0)
+    $red = $false
+    if ($n -eq 1 -and $icons[0] -ne [IntPtr]::Zero) {
+        $image = [Drawing.Icon]::FromHandle($icons[0]).ToBitmap(); $image.Save((Join-Path $Out "icon-$size.png"))
+        $c = $image.GetPixel($size / 2, $size * 0.15); $red = $image.Width -eq $size -and $c.R -gt 200 -and $c.G -lt 120
+    }
+    Check $red "icon $size px"
+}
 
 function Snipping { (Get-ItemProperty 'HKCU:\Control Panel\Keyboard').PrintScreenKeyForSnippingEnabled }
 $snipping = Snipping

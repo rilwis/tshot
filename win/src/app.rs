@@ -25,7 +25,6 @@ const SAVED: u32 = WM_APP + 1;
 const CAPTURE: usize = 1;
 const FOLDER: usize = 2;
 const QUIT: usize = 3;
-const ICON: &[u8] = include_bytes!("../icon.png");
 const KEY: PCWSTR = w!("Software\\TShot");
 const KEYBOARD: PCWSTR = w!("Control Panel\\Keyboard");
 const SNIPPING: PCWSTR = w!("PrintScreenKeyForSnippingEnabled");
@@ -166,7 +165,7 @@ unsafe fn tray(action: NOTIFY_ICON_MESSAGE) {
     data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP;
     data.uCallbackMessage = TRAY;
     if action == NIM_ADD {
-        data.hIcon = CreateIconFromResourceEx(ICON.as_ptr(), ICON.len() as u32, 1, 0x0003_0000, 0, 0, LR_DEFAULTCOLOR);
+        data.hIcon = LoadImageW(instance(), 1 as PCWSTR, IMAGE_ICON, GetSystemMetrics(SM_CXSMICON), GetSystemMetrics(SM_CYSMICON), 0) as HICON; // icon.res
         let mut tip = Vec::new();
         push(&mut tip, "TShot (Print Screen)");
         fill(&mut data.szTip, &tip);

@@ -27,5 +27,6 @@ fn main() {
         }
     });
     for object in &objects { println!("cargo:rustc-link-arg-bins={}", object.display()) }
-    for path in ["build.rs", "vendor/libc", "vendor/libwebp", "../shared/webp.c", "../shared/webp.h"] { println!("cargo:rerun-if-changed={path}") }
+    println!("cargo:rustc-link-arg-bins={}", env::current_dir().unwrap().join("icon.res").display());
+    for path in ["build.rs", "icon.res", "vendor/libc", "vendor/libwebp", "../shared/webp.c", "../shared/webp.h"] { println!("cargo:rerun-if-changed={path}") }
 }

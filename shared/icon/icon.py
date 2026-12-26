@@ -1,4 +1,4 @@
-"""Vẽ AppIcon.icns: python3 shared/icon/icon.py
+"""Vẽ mac/Resources/AppIcon.icns và win/icon.res: python3 shared/icon/icon.py
 Icon phẳng 2 màu, PNG 4 bit bảng màu nên cả file chỉ vài KB."""
 import math, struct, zlib
 
@@ -44,3 +44,19 @@ for kind, size in [(b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic08", 256),
     data = png(size)
     body += kind + struct.pack(">I", len(data) + 8) + data
 open("mac/Resources/AppIcon.icns", "wb").write(b"icns" + struct.pack(">I", len(body) + 8) + body)
+
+
+def resource(kind, name, data):    # một mục trong file .res của Windows
+    head = struct.pack("<IIHHHHIHHII", len(data), 32, 0xFFFF, kind, 0xFFFF, name, 0, 0x1030, 0x409, 0, 0)
+    return head + data + b"\0" * (-len(data) % 4)
+
+
+ICON, GROUP = 3, 14
+res = struct.pack("<IIHHHHIHHII", 0, 32, 0xFFFF, 0, 0xFFFF, 0, 0, 0, 0, 0, 0)    # mục rỗng mở đầu
+sizes = [16, 20, 24, 32, 40, 48, 64, 256]
+group = struct.pack("<HHH", 0, 1, len(sizes))
+for i, size in enumerate(sizes, 1):
+    data = png(size)
+    res += resource(ICON, i, data)
+    group += struct.pack("<BBBBHHIH", size % 256, size % 256, 0, 0, 1, 32, len(data), i)
+open("win/icon.res", "wb").write(res + resource(GROUP, 1, group))
