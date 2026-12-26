@@ -40,7 +40,7 @@ TShot is now in your menu bar, ready to capture.
 
 The Mac app updates itself. It checks GitHub for a new version when it starts and then once a day. When there is one, TShot downloads it, checks its signature, then replaces itself and reopens while you are not capturing. If that fails, **Update to…** appears in the menu bar icon so you can try again.
 
-Versions 1.0.0 and 1.0.1 can't update themselves. Quit TShot, download the new version and replace the app in **Applications**.
+Versions 1.2.0 and older can't update themselves to a newer version. Quit TShot, download the new version and replace the app in **Applications**.
 
 ### Windows
 
