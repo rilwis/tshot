@@ -86,14 +86,7 @@ if ($app.HasExited) { "exit code $($app.ExitCode)"; exit 1 }
 $second = Start-Process $Exe -PassThru; Wait-UI 1000
 Check $second.HasExited 'chỉ chạy một bản'
 
-# Tạm: tìm xem phím bị chặn ở đâu.
-$free = [Native]::RegisterHotKey([IntPtr]::Zero, 9, 0x4000, 0x2C); $code = [Runtime.InteropServices.Marshal]::GetLastWin32Error()
-"      phím còn trống: $free ($code)"; if ($free) { [Native]::UnregisterHotKey([IntPtr]::Zero, 9) | Out-Null }
-function Post([int]$id) { [Native]::PostMessage([Native]::FindWindow('TShot', 'TShot'), 0x111, [IntPtr]$id, [IntPtr]::Zero) | Out-Null; Wait-UI 700 }
-Key $PRINT 700; "      phím giả thường: $(Overlay)"; Key $ESC 300
-[Native]::keybd_event(0x2C, 0x37, 1, [UIntPtr]::Zero); Wait-UI 60; [Native]::keybd_event(0x2C, 0x37, 3, [UIntPtr]::Zero); Wait-UI 700
-"      phím giả có mã quét: $(Overlay)"; Key $ESC 300
-Post 1; "      từ menu: $(Overlay) $([Native]::Windows($app.Id))"; Shoot '0-menu.png'; Key $ESC 300; "      sau Esc: $(Overlay)"
+foreach ($i in 1..4) { Key $PRINT 700; $on = Overlay; "      lần $($i): $on $([Native]::Windows($app.Id))"; if ($on) { Key $ESC 300; break } } # tạm
 
 [Windows.Forms.Clipboard]::Clear()
 Key $PRINT 700

@@ -53,8 +53,8 @@ pub unsafe fn run() {
     WINDOW.0.set(window);
     TASKBAR_CREATED.0.set(RegisterWindowMessageW(w!("TaskbarCreated")));
     tray(NIM_ADD);
-    take_print_screen();
-    if RegisterHotKey(window, CAPTURE as i32, MOD_NOREPEAT, VK_SNAPSHOT as u32) == 0 {
+    if take_print_screen() { SetTimer(window, 6, 500, None); }
+    if !hotkey(window) {
         alert(w!("Another app is using the Print Screen key. On Windows 11, turn off \"Use the Print screen key to open screen capture\" in Settings > Accessibility > Keyboard, then reopen TShot.\n\nYou can still capture from the TShot icon in the taskbar."));
     }
 
@@ -103,6 +103,12 @@ unsafe extern "system" fn proc(window: HWND, message: u32, wp: WPARAM, lp: LPARA
             NIN_BALLOONUSERCLICK => reveal(),
             _ => {}
         },
+        // Explorer nhả phím sau một lúc; đăng ký trước lúc đó thì không có tác dụng, nên đăng ký lại vài lần.
+        WM_TIMER => {
+            KillTimer(window, wp);
+            hotkey(window);
+            if wp > 1 { SetTimer(window, wp - 1, 500, None); }
+        }
         SAVED => saved(*Box::from_raw(lp as *mut Job)),
         WM_DESTROY => PostQuitMessage(0),
         // Tắt máy hay đăng xuất thì vòng lặp message không kịp kết thúc.
@@ -122,11 +128,17 @@ unsafe fn capture() {
 
 /// Khi Windows 11 dùng Print Screen để mở Snipping Tool, RegisterHotKey vẫn báo thành công nhưng phím không tới app.
 /// Tắt tùy chọn đó trong lúc chạy. Giá trị cũ lưu trong registry nên lần chạy sau vẫn trả lại đúng nếu app bị crash.
-unsafe fn take_print_screen() {
+unsafe fn take_print_screen() -> bool {
     let old = read(KEYBOARD, SNIPPING).unwrap_or(UNSET);
-    if old == 0 { return }
+    if old == 0 { return false }
     write(KEY, w!("snipping"), old);
     write(KEYBOARD, SNIPPING, 0);
+    true
+}
+
+unsafe fn hotkey(window: HWND) -> bool {
+    UnregisterHotKey(window, CAPTURE as i32);
+    RegisterHotKey(window, CAPTURE as i32, MOD_NOREPEAT, VK_SNAPSHOT as u32) != 0
 }
 
 unsafe fn give_print_screen() {

@@ -331,10 +331,11 @@ impl State {
         let item = &self.ed.items[i];
         let mut text = item.text.clone();
         text.push(0);
-        let style = WS_CHILD | WS_VISIBLE | (ES_MULTILINE | ES_AUTOHSCROLL | ES_AUTOVSCROLL | ES_WANTRETURN) as u32;
+        let style = WS_CHILD | (ES_MULTILINE | ES_AUTOHSCROLL | ES_AUTOVSCROLL | ES_WANTRETURN) as u32;
         self.input = CreateWindowExW(0, w!("EDIT"), text.as_ptr(), style, item.a.x as i32, item.a.y as i32, 400, 200,
                                      self.window, null_mut(), app::instance(), null());
         SetWindowRgn(self.input, CreateRectRgn(0, 0, 0, 0), 0); // vẫn nhận bàn phím nhưng không hiện gì
+        ShowWindow(self.input, SW_SHOWNA); // sau khi đặt vùng rỗng, nếu không nó kịp tô nền trắng
         self.input_font = draw::note_font(item.font());
         SendMessageW(self.input, WM_SETFONT, self.input_font as WPARAM, 0);
         SendMessageW(self.input, EM_SETSEL, text.len() - 1, text.len() as LPARAM - 1);
