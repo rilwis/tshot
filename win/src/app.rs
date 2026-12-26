@@ -27,6 +27,10 @@ const FOLDER: usize = 2;
 const QUIT: usize = 3;
 const ICON: &[u8] = include_bytes!("../icon.png");
 const KEY: PCWSTR = w!("Software\\TShot");
+const KEYBOARD: PCWSTR = w!("Control Panel\\Keyboard");
+const SNIPPING: PCWSTR = w!("PrintScreenKeyForSnippingEnabled");
+/// Windows chưa ghi giá trị nào: nghĩa là bật trên Windows 11, tắt trên Windows 10.
+const UNSET: u32 = 2;
 
 /// Chỉ dùng ở luồng chính.
 struct Global<T>(Cell<T>);
@@ -49,6 +53,7 @@ pub unsafe fn run() {
     WINDOW.0.set(window);
     TASKBAR_CREATED.0.set(RegisterWindowMessageW(w!("TaskbarCreated")));
     tray(NIM_ADD);
+    take_print_screen();
     if RegisterHotKey(window, CAPTURE as i32, MOD_NOREPEAT, VK_SNAPSHOT as u32) == 0 {
         alert(w!("Another app is using the Print Screen key. On Windows 11, turn off \"Use the Print screen key to open screen capture\" in Settings > Accessibility > Keyboard, then reopen TShot.\n\nYou can still capture from the TShot icon in the taskbar."));
     }
@@ -61,6 +66,7 @@ pub unsafe fn run() {
         overlay::after(&message);
     }
     tray(NIM_DELETE);
+    give_print_screen();
     for thread in SAVING.0.take() { WaitForSingleObject(thread, INFINITE); }
 }
 
@@ -99,6 +105,8 @@ unsafe extern "system" fn proc(window: HWND, message: u32, wp: WPARAM, lp: LPARA
         },
         SAVED => saved(*Box::from_raw(lp as *mut Job)),
         WM_DESTROY => PostQuitMessage(0),
+        // Tắt máy hay đăng xuất thì vòng lặp message không kịp kết thúc.
+        WM_ENDSESSION if wp != 0 => give_print_screen(),
         // Explorer khởi động lại thì khay mất icon.
         _ if message == TASKBAR_CREATED.0.get() && message != 0 => tray(NIM_ADD),
         _ => return DefWindowProcW(window, message, wp, lp),
@@ -107,7 +115,24 @@ unsafe extern "system" fn proc(window: HWND, message: u32, wp: WPARAM, lp: LPARA
 }
 
 unsafe fn capture() {
-    overlay::begin(number(w!("tool"), 1), number(w!("size"), 1));
+    overlay::begin(read(KEY, w!("tool")).unwrap_or(1) as usize, read(KEY, w!("size")).unwrap_or(1) as usize);
+}
+
+// MARK: Phím Print Screen
+
+/// Khi Windows 11 dùng Print Screen để mở Snipping Tool, RegisterHotKey vẫn báo thành công nhưng phím không tới app.
+/// Tắt tùy chọn đó trong lúc chạy. Giá trị cũ lưu trong registry nên lần chạy sau vẫn trả lại đúng nếu app bị crash.
+unsafe fn take_print_screen() {
+    let old = read(KEYBOARD, SNIPPING).unwrap_or(UNSET);
+    if old == 0 { return }
+    write(KEY, w!("snipping"), old);
+    write(KEYBOARD, SNIPPING, 0);
+}
+
+unsafe fn give_print_screen() {
+    let Some(old) = read(KEY, w!("snipping")) else { return };
+    if old == UNSET { RegDeleteKeyValueW(HKEY_CURRENT_USER, KEYBOARD, SNIPPING); } else { write(KEYBOARD, SNIPPING, old) }
+    RegDeleteKeyValueW(HKEY_CURRENT_USER, KEY, w!("snipping"));
 }
 
 // MARK: Khay hệ thống
@@ -158,17 +183,20 @@ unsafe fn menu(window: HWND) {
 
 // MARK: Cài đặt, ở HKEY_CURRENT_USER\Software\TShot
 
-unsafe fn number(name: PCWSTR, default: usize) -> usize {
+unsafe fn read(key: PCWSTR, name: PCWSTR) -> Option<u32> {
     let (mut value, mut size) = (0u32, 4u32);
-    let status = RegGetValueW(HKEY_CURRENT_USER, KEY, name, RRF_RT_REG_DWORD, null_mut(), &mut value as *mut u32 as *mut c_void, &mut size);
-    if status == 0 { value as usize } else { default }
+    let status = RegGetValueW(HKEY_CURRENT_USER, key, name, RRF_RT_REG_DWORD, null_mut(), &mut value as *mut u32 as *mut c_void, &mut size);
+    (status == 0).then_some(value)
+}
+
+unsafe fn write(key: PCWSTR, name: PCWSTR, value: u32) {
+    RegSetKeyValueW(HKEY_CURRENT_USER, key, name, REG_DWORD, &value as *const u32 as *const c_void, 4);
 }
 
 /// Nhớ công cụ và cỡ nét cho lần chụp sau.
 pub unsafe fn remember(tool: usize, size: usize) {
-    for (name, value) in [(w!("tool"), tool as u32), (w!("size"), size as u32)] {
-        RegSetKeyValueW(HKEY_CURRENT_USER, KEY, name, REG_DWORD, &value as *const u32 as *const c_void, 4);
-    }
+    write(KEY, w!("tool"), tool as u32);
+    write(KEY, w!("size"), size as u32);
 }
 
 /// Không có số 0 ở cuối.

@@ -18,6 +18,7 @@ public static class Native {
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int size);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr window, uint message, IntPtr wp, IntPtr lp);
     static string Name(IntPtr window) { var name = new System.Text.StringBuilder(99); GetClassName(window, name, 99); return name.ToString(); }
     // Các cửa sổ đang hiện của app, và cửa sổ đang active.
     public static string Windows(uint app) {
@@ -43,7 +44,6 @@ function Drag([int]$x0, [int]$y0, [int]$x1, [int]$y1, [string]$shot) {
     Point $x0 $y0; [Native]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); Wait-UI 40
     foreach ($i in 1..5) { Point ($x0 + ($x1 - $x0) * $i / 5) ($y0 + ($y1 - $y0) * $i / 5) }
     if ($shot) { Shoot $shot }
-    if ($shot) { "      đang kéo: $([Native]::Windows($app.Id))" }
     [Native]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero); Wait-UI 250
 }
 function Overlay { [Native]::FindWindow('TShotOverlay', 'TShot') -ne [IntPtr]::Zero }
@@ -74,6 +74,8 @@ $form = New-Object Windows.Forms.Form -Property @{ FormBorderStyle = 'None'; Sta
 $form.Controls.Add((New-Object Windows.Forms.Panel -Property @{ BackColor = 'Blue'; Location = '300,0'; Size = '500,600' }))
 $form.Show(); Wait-UI 500
 
+function Snipping { (Get-ItemProperty 'HKCU:\Control Panel\Keyboard').PrintScreenKeyForSnippingEnabled }
+$snipping = Snipping
 $app = Start-Process $Exe -PassThru; $null = $app.Handle
 Wait-UI 2000
 Check (-not $app.HasExited) 'app chạy'
@@ -83,8 +85,7 @@ $second = Start-Process $Exe -PassThru; Wait-UI 1000
 Check $second.HasExited 'chỉ chạy một bản'
 
 [Windows.Forms.Clipboard]::Clear()
-Key $PRINT 0
-foreach ($i in 1..14) { "      $($i * 50) ms: $(Overlay) $([Native]::Windows($app.Id))"; Wait-UI 50 }
+Key $PRINT 700
 Check (Overlay) 'Print Screen mở lớp phủ'
 Drag 100 100 499 399 '1-drag.png'
 Check (Overlay) 'thả chuột thì vẫn mở để ghi chú'
@@ -147,6 +148,9 @@ Wait-UI 1000; $after = [Native]::GetGuiResources($app.Handle, 0)
 "      sau 14 lần chụp: $(Memory)"
 Check ($after -le $before + 2) "không rò rỉ GDI ($before → $after)"
 Check (-not $app.HasExited) 'vẫn chạy'
+[Native]::PostMessage([Native]::FindWindow('TShot', 'TShot'), 0x111, [IntPtr]3, [IntPtr]::Zero) | Out-Null # Quit TShot
+Check ($app.WaitForExit(5000)) 'thoát từ menu'
+Check ((Snipping) -eq $snipping) "trả lại Print Screen cho Windows (trước: '$snipping', sau: '$(Snipping)')"
 if (-not $app.HasExited) { $app.Kill() }
 $form.Close()
 Remove-Item -Recurse -Force $saved -ErrorAction SilentlyContinue
