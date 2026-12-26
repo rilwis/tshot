@@ -1,4 +1,4 @@
-"""Vẽ AppIcon.icns: python3 mac/Tests/icon.py
+"""Vẽ AppIcon.icns: python3 shared/icon/icon.py
 Icon phẳng 2 màu, PNG 4 bit bảng màu nên cả file chỉ vài KB."""
 import math, struct, zlib
 
@@ -43,4 +43,4 @@ body = b""
 for kind, size in [(b"ic11", 32), (b"ic12", 64), (b"ic07", 128), (b"ic08", 256), (b"ic09", 512), (b"ic10", 1024)]:
     data = png(size)
     body += kind + struct.pack(">I", len(data) + 8) + data
-open("mac/AppIcon.icns", "wb").write(b"icns" + struct.pack(">I", len(body) + 8) + body)
+open("mac/Resources/AppIcon.icns", "wb").write(b"icns" + struct.pack(">I", len(body) + 8) + body)
